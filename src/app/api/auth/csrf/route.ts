@@ -3,8 +3,8 @@ import { issueCsrf } from '@/src/lib/csrf';
 export async function GET() {
     try {
         const token = await issueCsrf();
-        console.log(token)
-        return NextResponse.json(token);
+
+        return NextResponse.json(token, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
         return NextResponse.json({ message: "Something Wrong" }, { status: 500 })
     }
