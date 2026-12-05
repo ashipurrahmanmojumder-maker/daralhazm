@@ -5,8 +5,8 @@ const nextConfig = {
     config.resolve.alias.canvas = false;
     return config;
   },
-  eslint: { ignoreDuringBuilds: true },
-  typescript: { ignoreBuildErrors: true },
+  eslint: { ignoreDuringBuilds: false },
+  typescript: { ignoreBuildErrors: false },
   reactStrictMode: true,
   outputFileTracingIncludes: {
     '/api/dashboard-report': ['./public/fonts/**/*'],
