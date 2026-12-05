@@ -1,0 +1,86 @@
+model Order {
+    id          String       @id @default(cuid())
+    userId      String?
+    user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+    items       OrderItem[]
+    invoice     Invoice? // One-to-one relation with invoice
+    couponUsage CouponUsage? // Coupon used for this order
+
+    // Customer Info
+    firstName String
+    lastName  String
+    email     String
+    phone     String
+
+    // Shipping Address
+    address    String
+    city       String
+    emirate    String
+    postalCode String?
+
+    // Payment Info
+    paymentMethod   PaymentMethod
+    paymentStatus   PaymentStatus @default(PENDING)
+    stripePaymentId String? // Stripe intent/charge ID
+    cardLast4       String?
+
+    // Delivery Options
+    deliveryType        DeliveryType
+    deliveryDate        DateTime?
+    deliveryTime        String?
+    deliveryCost        Float        @default(0)
+    specialInstructions String?
+    codFee              Float        @default(0)
+    vatAmount           Float        @default(0)
+    discount            Float        @default(0)
+    
+    // Gift Card
+    hasGiftCard         Boolean      @default(false)
+    giftCardFee         Float        @default(0)
+
+    // Order Meta
+    status              OrderStatus  @default(PENDING)
+    totalAmount         Float
+    createdAt           DateTime     @default(now())
+    updatedAt           DateTime     @updatedAt
+}
+
+model OrderItem {
+    id        String @id @default(cuid())
+    orderId   String
+    productId String
+    quantity  Int    @default(1)
+    price     Float
+
+    order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+    product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+    @@index([orderId])
+    @@index([productId])
+}
+
+enum PaymentMethod {
+    STRIPE
+    COD
+}
+
+enum PaymentStatus {
+    PENDING
+    PAID
+    FAILED
+    REFUNDED
+}
+
+enum DeliveryType {
+    STANDARD
+    EXPRESS
+    SCHEDULED
+}
+
+enum OrderStatus {
+    PENDING
+    PROCESSING
+    SHIPPED
+    DELIVERED
+    CANCELLED
+}

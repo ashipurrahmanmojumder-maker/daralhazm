@@ -1,0 +1,180 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Base Layer */
+@layer base {
+  :root {
+    --background: 40 43% 95%;
+    --foreground: 0 0% 9%;
+    --card: 40 43% 98%;
+    --card-foreground: 0 0% 9%;
+    --popover: 40 43% 98%;
+    --popover-foreground: 0 0% 9%;
+    --primary: 156 38% 13%;
+    --primary-foreground: 40 43% 95%;
+    --secondary: 34 30% 78%;
+    --secondary-foreground: 0 0% 10%;
+    --muted: 40 25% 91%;
+    --muted-foreground: 0 0% 40%;
+    --accent: 42 36% 55%;
+    --accent-foreground: 0 0% 10%;
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 34 30% 78%;
+    --input: 34 30% 78%;
+    --ring: 42 36% 55%;
+    --radius: 0.2rem;
+    --perfume-green: #142D25;
+    --perfume-dark-green: #0D1E18;
+    --perfume-gold: #B69A62;
+    --perfume-ivory: #F7F3EB;
+    --perfume-charcoal: #171717;
+    --perfume-sand: #D8CBB8;
+    --perfume-gold-deep: #8D7545;
+    --perfume-gold-light: #D3BC8A;
+    --perfume-ivory-deep: #F1EBDD;
+    --perfume-sand-light: #E9E1D2;
+    --perfume-sand-card: #EEE8DC;
+    --perfume-green-muted: #253B32;
+    --perfume-green-mid: #1D382E;
+  }
+
+  .dark {
+    --background: 156 20% 8%;
+    --foreground: 40 43% 95%;
+    --card: 156 18% 12%;
+    --card-foreground: 40 43% 95%;
+    --popover: 156 18% 12%;
+    --popover-foreground: 40 43% 95%;
+    --primary: 42 36% 55%;
+    --primary-foreground: 156 38% 13%;
+    --secondary: 156 15% 24%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 156 15% 24%;
+    --muted-foreground: 40 15% 72%;
+    --accent: 156 15% 24%;
+    --accent-foreground: 40 43% 95%;
+    --destructive: 0 70% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 156 12% 28%;
+    --input: 156 12% 28%;
+    --ring: 42 36% 55%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-[hsl(var(--background)/1)] text-[hsl(var(--foreground)/1)] font-manrope antialiased;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-cormorant;
+  }
+
+  input,
+  textarea,
+  select {
+    @apply bg-background text-foreground border-border placeholder:text-muted-foreground;
+  }
+
+  option {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Components Layer */
+@layer components {
+  .luxury-gradient {
+    @apply bg-gradient-to-br from-luxury-400 via-luxury-500 to-luxury-600;
+  }
+
+  .luxury-text {
+    @apply bg-gradient-to-r from-luxury-500 to-luxury-600 bg-clip-text text-transparent;
+  }
+
+  .glass-effect {
+    @apply backdrop-blur-md bg-[hsl(var(--background)/0.8)] dark:bg-[hsl(var(--card)/0.6)] border border-[hsl(var(--border)/0.2)];
+    will-change: transform;
+  }
+
+  .luxury-shadow {
+    @apply shadow-luxury hover:shadow-luxury-lg transition-shadow duration-300;
+  }
+
+  .shimmer {
+    @apply relative overflow-hidden;
+  }
+
+  .shimmer::after {
+    @apply absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent dark:via-gray-600/20;
+    content: "";
+    animation: shimmer 2s infinite linear;
+    will-change: transform;
+  }
+}
+
+/* Swiper styles */
+.swiper-pagination-bullet {
+  @apply bg-luxury-500 opacity-50;
+}
+
+.swiper-pagination-bullet-active {
+  @apply opacity-100;
+}
+
+.swiper-button-next,
+.swiper-button-prev {
+  @apply text-luxury-500;
+}
+
+/* Utility classes */
+.all-unset {
+  all: unset;
+  display: block;
+}
+
+.safe-html {
+  all: revert;
+}
+
+.safe-html h1,
+.safe-html p {
+  font-family: "Cormorant Garamond", serif;
+  all: revert;
+  font-size: revert;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-gray-100 dark:bg-gray-800;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-luxury-500 rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-luxury-600;
+}
+/* In globals.css */
+@layer utilities {
+  .print-color-adjust-exact {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -1,0 +1,63 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules/
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+/src/generated/prisma
+/src/generated/client/
+
+# local caches and temporary work
+/.cache/
+/.turbo/
+/coverage/
+/scratch/
+/tmp/
+/temp/
+*.log
+*.tmp
+*.temp
+*.bak
+
+# private invoice exports
+/invoice*.pdf
+**/*invoice*.pdf
+
+# local database inspection and mutation scripts
+/check_categories.ts
+/check_seasonal_products.ts
+/verify_prisma.ts
+/scripts/check-prisma-instance.ts
+/scripts/clear-cache.ts
+/scripts/enable-gift-card.ts
+/scripts/inspect-settings.ts
+/scripts/test-settings-update.ts
+/scripts/verify-order-system.ts
+/src/data/pages.json
+/src/data/testimonials.json
+
+# operating-system files
+.DS_Store
+Thumbs.db

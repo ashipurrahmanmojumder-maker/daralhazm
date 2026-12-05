@@ -1,0 +1,146 @@
+import { gql } from "@apollo/client";
+
+// Input types for order items
+export const CREATE_ORDER = gql`
+  mutation CreateOrder($input: CreateOrderInput!) {
+    createOrder(input: $input) {
+      id
+    }
+  }
+`;
+export const GET_ORDER_BY_ID = gql`
+  query getOrderById($id: ID!) {
+    orderById(id: $id) {
+      id
+      firstName
+      lastName
+      email
+      phone
+      address
+      city
+      emirate
+      postalCode
+      paymentMethod
+      paymentStatus
+      cardLast4
+      deliveryType
+      deliveryDate
+      deliveryTime
+      deliveryCost
+      codFee
+      discount
+      vatAmount
+      specialInstructions
+      status
+      totalAmount
+      createdAt
+      hasGiftCard
+      giftCardFee
+      giftCardSize
+      giftCardTheme
+      giftRecipient
+      giftSender
+      giftMessage
+      items {
+        id
+        quantity
+        price
+        size
+        color
+        product {
+          name
+        }
+      }
+    }
+  }
+`;
+// export const GET_ORDER_BY_ID = gql`
+//   query GetOrderById($id: ID!) {
+//     orderById(id: $id) {
+//       id
+//       userId
+//       firstName
+//       lastName
+//       email
+//       phone
+//       address
+//       city
+//       emirate
+//       postalCode
+//       paymentMethod
+//       paymentStatus
+//       stripePaymentId
+//       cardLast4
+//       deliveryType
+//       deliveryDate
+//       deliveryTime
+//       specialInstructions
+//       status
+//       totalAmount
+//       createdAt
+//       updatedAt
+//       items {
+//         id
+//         quantity
+//         price
+//         product {
+//           name
+//         }
+//       }
+//     }
+//   }
+// `;
+
+export const GET_ORDERS_BY_USER = gql`
+  query GetOrdersByUser($userId: String!) {
+    ordersByUser(userId: $userId) {
+      id
+      totalAmount
+      status
+      createdAt
+      email
+      paymentMethod
+      items {
+        id
+        productId
+        quantity
+        price
+        size
+        color
+        product {
+          id
+          name
+          # images
+          slug
+          price
+        }
+      }
+    }
+  }
+`;
+
+//  userId
+//     firstName
+//     lastName
+//     email
+//     phone
+//     address
+//     city
+//     emirate
+//     postalCode
+
+//     paymentMethod
+//     stripePaymentId
+//     cardLast4
+
+//     deliveryType
+//     deliveryDate
+//     deliveryTime
+//     specialInstructions
+
+//     totalAmount
+//     items {
+//       productId
+//       quantity
+//       price
+//     }

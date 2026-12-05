@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none">
+  <rect width="1920" height="1080" fill="#203B30"/>
+  <path d="M0 1080 790 0h1130v1080H0Z" fill="#29483A"/>
+  <path d="M0 900 650 0h380L250 1080H0v-180Z" fill="#365744" opacity=".58"/>
+  <circle cx="960" cy="500" r="290" stroke="#B69A62" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="960" cy="500" r="245" stroke="#B69A62" stroke-opacity=".2"/>
+  <path d="M760 650h400" stroke="#B69A62" stroke-opacity=".5"/>
+  <text x="960" y="500" fill="#F7F3EB" fill-opacity=".72" font-family="Arial,sans-serif" font-size="26" letter-spacing="8" text-anchor="middle">CAMPAIGN PHOTOGRAPHY SLOT</text>
+  <text x="960" y="548" fill="#D8CBB8" fill-opacity=".68" font-family="Arial,sans-serif" font-size="18" letter-spacing="5" text-anchor="middle">1920 × 1080 · REPLACE BEFORE LAUNCH</text>
+</svg>
