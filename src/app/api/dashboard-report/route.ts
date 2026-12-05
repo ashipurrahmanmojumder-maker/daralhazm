@@ -1,3 +1,5 @@
+import { getSessionUserId } from "@/src/lib/session";
+import { isAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
@@ -5,6 +7,9 @@ import path from "path";
 import fetch from "node-fetch";
 
 export async function GET(req: Request) {
+  const actor = await getSessionUserId();
+  if (!actor) return new Response("Unauthorized", { status: 401 });
+  if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
   const url = new URL(req.url);
   const days = parseInt(url.searchParams.get("days") || "7"); // default 7 days
   const startDate = new Date();
