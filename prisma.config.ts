@@ -1,4 +1,8 @@
-import "dotenv/config";
+import { config } from "dotenv";
+
+// Explicit local environment loading; deployed process variables take precedence.
+config({ path: ".env.local" });
+config();
 import { defineConfig, env } from "prisma/config";
 
 export default defineConfig({
@@ -8,6 +12,6 @@ export default defineConfig({
     // seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    url: env("DATABASE_URL_UNPOOLED"),
   },
 });
