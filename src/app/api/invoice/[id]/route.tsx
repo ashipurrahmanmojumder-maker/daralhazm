@@ -1,3 +1,5 @@
+import { getSessionUserId } from "@/src/lib/session";
+import { isAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import { renderToStream } from "@react-pdf/renderer";
@@ -10,6 +12,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const actor = await getSessionUserId();
+    if (!actor) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const admin = (await isAdmin(actor)).role === 'ADMIN';
     const resolvedParams = await params;
     const orderId = resolvedParams.id;
 
@@ -31,7 +36,7 @@ export async function GET(
 
     const storeSettings = await prisma.storeSettings.findFirst();
 
-    if (!order) {
+    if (!order || (!admin && order.userId !== actor)) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
@@ -90,6 +95,7 @@ export async function GET(
     return new NextResponse(stream as unknown as BodyInit, {
       headers: {
         "Content-Type": "application/pdf",
+        "Cache-Control": "private, no-store",
         "Content-Disposition": `attachment; filename=invoice-${orderId}.pdf`,
       },
     });
@@ -98,7 +104,6 @@ export async function GET(
     return NextResponse.json(
       {
         error: "Failed to generate invoice",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
