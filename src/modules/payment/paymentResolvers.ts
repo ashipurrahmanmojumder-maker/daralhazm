@@ -1,19 +1,14 @@
 import { prisma } from "@/src/lib/db";
-import { isAdmin } from "@/src/lib/isAdmin";
+import { validateAdmin } from "@/src/lib/isAdmin";
 import { redis } from "@/src/lib/redis";
-import { gql } from "@apollo/client";
 
 export const paymentResolvers = {
   Query: {
     getPaymentSettings: async (
       _parent: any,
       _args: any,
-      context: { userId: string }
+      _context: { userId: string }
     ) => {
-      const { userId } = context;
-      // if (!userId) throw new Error("user ID not found");
-      // const role = await isAdmin(userId);
-      // if (role.role !== "ADMIN") throw new Error("Not authorized");
       try {
         const cache = await redis.get("paymentSettings");
         if (cache) {
@@ -33,6 +28,7 @@ export const paymentResolvers = {
       args: { stripeEnabled: boolean; codEnabled: boolean },
       context: any
     ) => {
+      await validateAdmin(context.userId);
       try {
         let paymentSettings = await prisma.paymentSetting.findFirst();
         if (!paymentSettings) {
