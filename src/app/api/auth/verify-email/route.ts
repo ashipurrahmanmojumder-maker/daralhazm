@@ -7,7 +7,7 @@ import { verifySchema } from '@/src/lib/zod';
 export async function POST(req: Request) {
     try {
         const { token } = verifySchema.parse(await req.json());
-        console.log(token)
+
         const th = sha256(token);
         const row = await prisma.emailVerificationToken.findUnique({ where: { tokenHash: th } });
         if (!row || row.usedAt || row.expiresAt < new Date()) return NextResponse.json({ error: 'bad_token' }, { status: 400 });
