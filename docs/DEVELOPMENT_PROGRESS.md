@@ -2,11 +2,11 @@
 
 ## Status
 
-- **Current phase:** Phase 3.1 — secure GitHub upload preparation; push pending
+- **Current phase:** Phase 3.1 — GitHub upload complete; Phase 3 catalog development pending
 - **Website redesign:** Phases 2–2.2 implemented; Phase 3 product catalog development remains pending
 - **Database migrations:** Not started
 - **External deployment:** Not started
-- **Git/GitHub operations:** Local `main` and the authorized `origin` are configured; initial commit and push are pending
+- **Git/GitHub operations:** Initial project commit is pushed to the authorized `origin/main`
 
 ## Completed
 
@@ -102,7 +102,7 @@
 - The staged whitespace check reports trailing whitespace and extra EOF blank lines across inherited files; no unrelated formatting sweep was applied.
 - `pnpm build` passes using only a localhost placeholder `DATABASE_URL` and with `NEXT_PUBLIC_PERFUME_PREVIEW=true`. The server-side gate requires `NODE_ENV=development`; no fictional fixture IDs/slugs were found in production client JavaScript.
 - No production database, payment, email or upload service was connected. No migrations or Vercel deployment were performed.
-- Initial staged publication review is complete; create the initial commit and push to the authorized `origin` only after the final staged-file check. Phase 3 catalog development remains pending.
+- Initial commit `5575827208df6c81ce8ed7e710d17fdb3d864ea4` was pushed normally to the authorized `origin/main`; the remote branch hash matched local `HEAD` at verification. No force-push was used. Vercel deployment and Phase 3 catalog development remain pending.
 
 ## Redesign phases
 

@@ -2,7 +2,7 @@
 
 Independent luxury Arabian fragrance storefront for the UAE, with AED pricing and an editorial royal-green, ivory and antique-gold design.
 
-**Current status:** The storefront preview is implemented through Phase 2.2. The database is not configured in this workspace; fictional products are development-only visual fixtures and cannot be purchased. No Vercel deployment has been performed.
+**Current status:** The storefront preview is implemented through Phase 2.2 and the source is published to the authorized GitHub repository. The database is not configured in this workspace; fictional products are development-only visual fixtures and cannot be purchased. No Vercel deployment has been performed.
 
 ## Technology
 
