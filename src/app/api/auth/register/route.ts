@@ -10,9 +10,9 @@ import { registerSchema } from "@/src/lib/zod";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
-    if (!verifyCsrf()) return NextResponse.json({ error: 'CSRF' }, { status: 403 });
+    if (!(await verifyCsrf())) return NextResponse.json({ error: 'CSRF' }, { status: 403 });
     const ip = req.headers.get('x-forwarded-for') || 'ip';
-    console.log(ip)
+
     if (!(await rateLimit(`reg:${ip}`, 3, "5 m"))) return NextResponse.json({ error: 'rate limit reached' }, { status: 429 });
 
     const body = await req.json();
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'invalid' }, { status: 400 });
 
     const { email, password, firstName, lastName, phoneNumber } = parsed.data;
-    console.log("Data" ,parsed)
+
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) return NextResponse.json({ error: 'user exists' }, { status: 409 });
 
