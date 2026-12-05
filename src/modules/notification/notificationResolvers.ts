@@ -1,8 +1,10 @@
+import { validateAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
 
 export const notificationResolvers = {
   Query: {
-    getNotifications: async (_: any, { limit = 10 }: { limit: number }) => {
+    getNotifications: async (_: any, { limit = 10 }: { limit: number }, context: { userId: string | null }) => {
+      await validateAdmin(context.userId);
       try {
         const items = await prisma.notification.findMany({
           orderBy: { createdAt: "desc" },
@@ -28,7 +30,8 @@ export const notificationResolvers = {
   },
 
   Mutation: {
-    markNotificationAsRead: async (_: any, { id }: { id: string }) => {
+    markNotificationAsRead: async (_: any, { id }: { id: string }, context: { userId: string | null }) => {
+      await validateAdmin(context.userId);
       try {
         const notification = await prisma.notification.update({
           where: { id },
@@ -44,7 +47,8 @@ export const notificationResolvers = {
       }
     },
 
-    markAllNotificationsAsRead: async () => {
+    markAllNotificationsAsRead: async (_: unknown, __: unknown, context: { userId: string | null }) => {
+      await validateAdmin(context.userId);
       try {
         await prisma.notification.updateMany({
           where: { read: false },
