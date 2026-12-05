@@ -58,19 +58,15 @@ export const UserResolvers = {
         throw new Error((error as Error).message);
       }
     },
-    userById: async (_: any, args: { id: string }) => {
+    userById: async (_: any, args: { id: string }, context: { userId: string | null }) => {
+      if (!context.userId || (context.userId !== args.id && (await isAdmin(context.userId)).role !== "ADMIN")) throw new Error("Forbidden");
       try {
-        const cache: string | null = await redis.get(`user:${args.id}`);
-        if (cache) {
-          return cache;
-        }
+        
         const user = await prisma.user.findUnique({
           where: { id: args.id },
         });
         if (!user) throw new Error("User not found");
-        await redis.set(`user:${args.id}`, JSON.stringify(user), {
-          ex: 60 * 5,
-        });
+        
         return user;
       } catch (error) {
         throw new Error((error as Error).message);
