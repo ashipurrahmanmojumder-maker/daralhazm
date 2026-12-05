@@ -1,3 +1,4 @@
+import { validateAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
 import { isPlaceholderDatabase } from "@/src/lib/environment";
 
@@ -79,7 +80,8 @@ export const footerResolvers = {
   },
 
   Mutation: {
-    updateFooterContent: async (_: any, { input }: any) => {
+    updateFooterContent: async (_: any, { input }: any, context: { userId: string | null }) => {
+      await validateAdmin(context.userId);
       // Ensure it exists first (though getFooterContent usually handles init, direct mutation calls might need this)
       const existing = await (prisma as any).footerContent.findFirst({ where: { id: "FOOTER" } });
       
