@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "deploy-06-infrastructure": false
+    }
+  }
+}
