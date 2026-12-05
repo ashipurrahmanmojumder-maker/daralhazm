@@ -1,3 +1,5 @@
+import { getSessionUserId } from "@/src/lib/session";
+import { isAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
 import { redis } from "@/src/lib/redis";
 import { NextResponse } from "next/server";
@@ -6,6 +8,9 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const actor = await getSessionUserId();
+  if (!actor) return new Response("Unauthorized", { status: 401 });
+  if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
   const resolvedParams = await params;
   const id = resolvedParams.id;
   try {
@@ -38,6 +43,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const actor = await getSessionUserId();
+  if (!actor) return new Response("Unauthorized", { status: 401 });
+  if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
   try {
     const resolvedParams = await params;
     const id = resolvedParams.id;
