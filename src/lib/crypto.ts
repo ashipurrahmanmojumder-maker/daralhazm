@@ -1,4 +1,4 @@
-import { randomBytes, createHash, timingSafeEqual } from 'crypto';
+import { randomBytes, randomInt, createHash, timingSafeEqual } from 'crypto';
 
 export function randomToken(bytes = 32) {
   return randomBytes(bytes).toString('base64url'); // send to user (cookie/link)
@@ -14,6 +14,6 @@ export function safeEqual(a: string, b: string) {
 
 // Generate a 6-digit numeric code for password reset
 export function generateResetCode(): string {
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  const code = randomInt(100000, 1000000).toString();
   return code;
 }
