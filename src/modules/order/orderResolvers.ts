@@ -151,15 +151,13 @@ export const OrderResolvers = {
         throw new Error(error.message);
       }
     },
-    orderById: async (_: any, args: { id: string }) => {
+    orderById: async (_: any, args: { id: string }, context: { userId: string | null }) => {
       try {
         const { id } = args;
-        console.log("🚀 ~ id:", id);
+
         if (!id) throw new Error("Id not found");
-        const cache = await redis.get(`orderById:${id}`);
-        if (cache) {
-          return cache;
-        }
+        if (!context.userId) throw new Error("Unauthorized");
+        const admin = (await isAdmin(context.userId)).role === "ADMIN";
         const order = await prisma.order.findUnique({
           where: {
             id: id,
@@ -172,10 +170,7 @@ export const OrderResolvers = {
             },
           },
         });
-        if (!order) throw new Error("Order not found");
-        await redis.set(`orderById:${id}`, JSON.stringify(order), {
-          ex: 60 * 2,
-        });
+        if (!order || (!admin && order.userId !== context.userId)) throw new Error("Order not found");
         return order;
       } catch (error: any) {
         throw new Error(error.message);
@@ -188,8 +183,8 @@ export const OrderResolvers = {
     ) => {
       try {
         const { userId } = args;
-        console.log("🚀 ~ userId:", userId);
-        if (!userId) throw new Error("User ID is required");
+
+        if (!userId || !context.userId || (context.userId !== userId && (await isAdmin(context.userId)).role !== "ADMIN")) throw new Error("Forbidden");
         // const cache = await redis.get(`ordersByUser:${userId}`);
         // if (cache) {
         //   return cache;
@@ -205,7 +200,7 @@ export const OrderResolvers = {
             },
           },
         });
-        console.log("🚀 ~ orders:", orders);
+
         if (!orders) throw new Error("No orders found for this user");
         await redis.set(`ordersByUser:${userId}`, JSON.stringify(orders), {
           ex: 60 * 2,
@@ -412,7 +407,7 @@ export const OrderResolvers = {
         // Unless we switch to PaymentIntents (Elements) in the future.
 
         // 6. TRANSACTION: The "Atomic" Operation
-        console.time(`OrderTransaction:${input.email}`);
+
         const order = await prisma.$transaction(async (tx) => {
           // A. Update Stock and verify availability (Atomic Check)
           for (const item of itemsToCreate) {
@@ -492,7 +487,6 @@ export const OrderResolvers = {
           timeout: 20000, // 20 seconds
           isolationLevel: 'Serializable',
         });
-        console.timeEnd(`OrderTransaction:${input.email}`);
 
         // 7. Post-Transaction Tasks (Background)
 
@@ -521,7 +515,6 @@ export const OrderResolvers = {
             ? (order as any).items.map((i: any) => `product:${i.product.slug}`)
             : []),
         ];
-        console.log("🚀 ~ cacheKeys:", cacheKeys);
 
         await Promise.all(cacheKeys.map((key) => redis.del(key)));
 
