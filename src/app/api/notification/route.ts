@@ -1,6 +1,11 @@
+import { getSessionUserId } from "@/src/lib/session";
+import { isAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
 
 export async function GET(req: Request) {
+  const actor = await getSessionUserId();
+  if (!actor) return new Response("Unauthorized", { status: 401 });
+  if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
   let lastId: string | null = null;
   const encoder = new TextEncoder();
   let closed = false;
