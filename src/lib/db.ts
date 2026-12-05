@@ -15,6 +15,14 @@ const prismaClientSingleton = () => {
     throw new Error("DATABASE_URL is not set");
   }
 
+
+  // Reject accidental production access from preview and local development.
+  const expectedHost = process.env.VERCEL_ENV === "preview" ? "ep-delicate-bird-bbixyhs1.c-15.us-east-1.aws.neon.tech" : process.env.VERCEL_ENV === "production" ? "ep-twilight-tooth-bbz5j0ii.c-15.us-east-1.aws.neon.tech" : "ep-lucky-pine-bbofj4f1.c-15.us-east-1.aws.neon.tech";
+  const url = new URL(connectionString);
+  if (url.hostname.replace("-pooler.", ".") !== expectedHost || !["require", "verify-full"].includes(url.searchParams.get("sslmode") || "")) {
+    throw new Error("Database endpoint or TLS configuration mismatch");
+  }
+
   // Neon adapter with pooling for serverless stability
   const adapter = new PrismaNeon({ 
     connectionString,
