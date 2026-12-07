@@ -104,6 +104,20 @@
 - No production database, payment, email or upload service was connected. No migrations or Vercel deployment were performed.
 - Initial commit `5575827208df6c81ce8ed7e710d17fdb3d864ea4` was pushed normally to the authorized `origin/main`; the remote branch hash matched local `HEAD` at verification. No force-push was used. Vercel deployment and Phase 3 catalog development remain pending.
 
+## DEPLOY-09 Prisma validation and migration readiness
+
+- Confirmed the active branch is `deploy-06-infrastructure`; the review changes are being kept on this branch.
+- Re-ran `node scripts/verify-development-db.mjs`. The pooled `DATABASE_URL` and direct `DATABASE_URL_UNPOOLED` both completed read-only queries against the expected development endpoint and `neondb` database.
+- Confirmed `.env.local` is ignored by `.gitignore`. Regenerated `CSRF_COOKIE_SECRET` locally with 32 bytes of cryptographic randomness; the value was not displayed or committed.
+- Reviewed `prisma.config.ts`: Prisma CLI datasource comes from `DATABASE_URL_UNPOOLED`. `pnpm exec prisma validate` passed and `pnpm exec prisma generate` generated Prisma Client 6.19.3. The schema warns that `driverAdapters` is deprecated.
+- `pnpm exec prisma migrate status --schema=./prisma/schema.prisma` resolved the configured direct development host but failed with Prisma `P1001`. The Neon serverless pooled and direct read-only checks succeeded, and a TCP reachability probe to the direct host on port 5432 succeeded; however, Prisma's PostgreSQL connection did not complete. Migration status and applied-history parity remain unverified. No migration command that changes schema or data was run.
+- Reviewed all 14 migration directories; each has a `migration.sql`. No `DELETE`, `TRUNCATE`, or explicit data-update statements were found. Destructive DDL exists: `20251202123313_dev` drops `SystemSetting`; `20251203081047_store_settings` drops `System`; `20251214123043_homepage_content` drops the old `HomePageContent` primary-key constraint and sequence. The initial migration also adds cascading foreign keys, including order, invoice, payment, user, and product relationships. These require explicit data-preservation review before any apply.
+- Safe migration plan: first resolve Prisma's direct PostgreSQL connection and rerun read-only migration status; compare the confirmed applied history and live development schema with the checked-in migration chain; prepare and review a backup/recovery plan; assess or replace the table-drop migrations with explicit data-preserving steps; then stop for separate migration approval. Do not run `migrate deploy`, `db push`, reset, or seed before that approval.
+- `pnpm exec tsc --noEmit` passed. Six focused verifier tests passed. No automated authentication/authorization/CSRF regression tests exist; the read-only security review found no confirmed vulnerability in its reviewed changes, but those controls remain untested automatically.
+- Full ESLint reports 499 errors and 880 warnings. `pnpm build` compiled the application but stopped at its lint stage on existing repository-wide lint errors; build readiness is not yet green. Targeted ESLint on the verifier and its tests passed.
+- Scanned 380 tracked files for common private-key, cloud-token, payment-token, and credentialed database URL patterns; no matches. `.env.local` remains ignored and untracked.
+- Migration approval checkpoint: **blocked** until Prisma migration status can connect over the direct PostgreSQL path and the destructive migration risks are resolved. No migrations, resets, seeds, production access, deployment, merge, or paid-service activation occurred.
+
 ## Redesign phases
 
 1. Repository audit and architecture assessment
