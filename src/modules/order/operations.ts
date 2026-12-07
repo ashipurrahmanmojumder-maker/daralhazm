@@ -9,8 +9,8 @@ export const CREATE_ORDER = gql`
   }
 `;
 export const GET_ORDER_BY_ID = gql`
-  query getOrderById($id: ID!) {
-    orderById(id: $id) {
+  query getOrderById($id: ID!, $email: String) {
+    orderById(id: $id, email: $email) {
       id
       firstName
       lastName

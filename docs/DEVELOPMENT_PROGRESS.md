@@ -118,6 +118,22 @@
 - Scanned 380 tracked files for common private-key, cloud-token, payment-token, and credentialed database URL patterns; no matches. `.env.local` remains ignored and untracked.
 - Migration approval checkpoint: **blocked** until Prisma migration status can connect over the direct PostgreSQL path and the destructive migration risks are resolved. No migrations, resets, seeds, production access, deployment, merge, or paid-service activation occurred.
 
+## DEPLOY-09.1 Final security and migration readiness checkpoint
+
+- Reconfirmed both read-only Neon development connection checks; pooled and direct URLs reach the expected development endpoint and `neondb`.
+- `prisma validate` and `prisma generate` pass on Prisma 6.19.3. The first read-only `prisma migrate status` attempt returned a transient P1001 connection error; a retry reached the direct development database and reported all 14 checked-in migrations as pending. No migrations were applied.
+- Added Jest security regression coverage for registration, login, email verification, password reset, CSRF, session authentication, admin checks, REST authorization, GraphQL authorization, customer/guest order access, invoice permissions, and response/log secret handling.
+- Corrected a missing CSRF check on administrator slide-creation and notification-mark-read POST handlers.
+- Added rate limiting to the actual password-reset submission endpoint and made reset-code consumption conditional and atomic with password replacement and session revocation, preventing unrestricted code guessing and concurrent replay.
+- Guest tracking now sends the email to the GraphQL resolver, which compares it server-side and permits unauthenticated access only for guest-owned orders with a matching email. Invalid attempts return no order data.
+- `pnpm test -- --runInBand`: 16 tests passed. `pnpm exec tsc --noEmit`: passed. Targeted ESLint on changed app/test files: zero errors and three existing warnings.
+- Full `pnpm lint` and `pnpm build` remain blocked by 493 repository-wide lint errors and 877 warnings, including 424 findings in generated Prisma client output. Targeted lint on changed application/test files reports zero errors and three warnings. The production compiler completed successfully before Next.js stopped at lint; validation was not disabled.
+- Reviewed all 14 migration SQL files. The destructive table drops and cascading constraints listed in DEPLOY-09 remain a data-preservation gate. Recommended rollback is a verified pre-migration Neon recovery point and restoration to a separate branch; do not assume destructive DDL is reversible.
+- The remote review branch's `vercel.json` explicitly sets `git.deploymentEnabled.deploy-06-infrastructure` to `false`, consistent with Vercel's branch-specific deployment configuration. The Vercel project API could not be inspected in this session (team access returned 403); no deployment was triggered.
+- Missing local integration settings include Cloudinary credentials/upload settings, `RESEND_FROM_EMAIL`, and VAPID values. Stripe, Resend, and Upstash keys are present by name only; no external provider calls or paid services were activated.
+- `.env.local` remains ignored and untracked; the local CSRF secret was regenerated privately. A tracked-file secret-pattern scan found no matches.
+- Final migration approval checkpoint: **NO-GO** until the migration chain is reconciled with the actual database state, destructive operations are explicitly accepted or made data-preserving, and the full lint/build blockers are resolved. No migrations, database resets, seeds, production access, or deployments occurred.
+
 ## Redesign phases
 
 1. Repository audit and architecture assessment

@@ -16,8 +16,6 @@ import {
   AlertCircle,
   Truck,
   Copy,
-  ChevronRight,
-  ArrowRight,
 } from "lucide-react";
 
 import { GET_ORDER_BY_ID } from "@/src/modules/order/operations";
@@ -134,8 +132,8 @@ function TrackOrderContent(): JSX.Element {
     loading,
     error: queryError,
   } = useQuery(GET_ORDER_BY_ID, {
-    variables: { id: orderId },
-    skip: !hasSearched || !orderId,
+    variables: { id: orderId, email: email.trim() },
+    skip: !hasSearched || !orderId || !email.trim(),
     notifyOnNetworkStatusChange: true,
   });
 

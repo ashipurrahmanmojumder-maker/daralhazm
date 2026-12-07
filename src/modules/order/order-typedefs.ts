@@ -139,7 +139,7 @@ export const OrderTypeDefs = gql`
   type Query {
     allOrders: [Order!]!
     orderStats: OrderStats!
-    orderById(id: ID!): Order
+    orderById(id: ID!, email: String): Order
     ordersByUser(userId: String!): [Order!]!
   }
 

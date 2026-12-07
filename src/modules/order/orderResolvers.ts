@@ -151,18 +151,20 @@ export const OrderResolvers = {
         throw new Error(error.message);
       }
     },
-    orderById: async (_: any, args: { id: string }, context: { userId: string | null }) => {
+    orderById: async (_: any, args: { id: string; email?: string | null }, context: { userId: string | null }) => {
       try {
         const { id } = args;
 
         if (!id) throw new Error("Id not found");
-        if (!context.userId) throw new Error("Unauthorized");
-        const admin = (await isAdmin(context.userId)).role === "ADMIN";
+        const admin = context.userId
+          ? (await isAdmin(context.userId)).role === "ADMIN"
+          : false;
         const order = await prisma.order.findUnique({
           where: {
             id: id,
           },
           include: {
+            user: { select: { isGuest: true } },
             items: {
               include: {
                 product: true,
@@ -170,7 +172,14 @@ export const OrderResolvers = {
             },
           },
         });
-        if (!order || (!admin && order.userId !== context.userId)) throw new Error("Order not found");
+        const isOwner = Boolean(context.userId && order?.userId === context.userId);
+        const guestEmailMatches = Boolean(
+          !context.userId &&
+          order?.user?.isGuest &&
+          args.email &&
+          order.email.toLowerCase() === args.email.trim().toLowerCase()
+        );
+        if (!order || (!admin && !isOwner && !guestEmailMatches)) throw new Error("Order not found");
         return order;
       } catch (error: any) {
         throw new Error(error.message);

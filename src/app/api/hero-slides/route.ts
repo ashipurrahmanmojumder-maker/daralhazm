@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/db";
 import { redis } from "@/src/lib/redis";
 import { NextResponse } from "next/server";
 import { isPlaceholderDatabase } from "@/src/lib/environment";
+import { verifyCsrf } from "@/src/lib/csrf";
 
 export async function GET() {
   if (isPlaceholderDatabase()) return NextResponse.json([]);
@@ -28,6 +29,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!(await verifyCsrf())) return new Response("CSRF", { status: 403 });
   const actor = await getSessionUserId();
   if (!actor) return new Response("Unauthorized", { status: 401 });
   if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });

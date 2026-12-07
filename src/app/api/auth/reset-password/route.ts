@@ -3,9 +3,15 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/src/lib/db';
 import { resetPasswordWithCodeSchema } from '@/src/lib/zod';
 import { hashPassword } from '@/src/lib/password';
+import { rateLimit } from '@/src/lib/ratelimit';
 
 export async function POST(req: Request) {
     try {
+        const ip = req.headers.get('x-forwarded-for') || '0.0.0.0';
+        if (!(await rateLimit(`reset-password:${ip}`, 5, "5 m"))) {
+            return NextResponse.json({ error: 'rate' }, { status: 429 });
+        }
+
         const { email, code, password } = resetPasswordWithCodeSchema.parse(await req.json());
 
         const user = await prisma.user.findUnique({ where: { email } });
@@ -26,21 +32,31 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Invalid or expired code' }, { status: 400 });
         }
 
-        // Update password, mark token as used, and revoke all sessions
-        await prisma.$transaction([
-            prisma.user.update({
+        const now = new Date();
+        const passwordHash = await hashPassword(password);
+
+        await prisma.$transaction(async (transaction) => {
+            const consumed = await transaction.passwordResetToken.updateMany({
+                where: {
+                    id: resetToken.id,
+                    usedAt: null,
+                    expiresAt: { gte: now },
+                },
+                data: { usedAt: now },
+            });
+            if (consumed.count !== 1) {
+                throw new Error('Invalid or expired code');
+            }
+
+            await transaction.user.update({
                 where: { id: user.id },
-                data: { passwordHash: await hashPassword(password) }
-            }),
-            prisma.passwordResetToken.update({
-                where: { id: resetToken.id },
-                data: { usedAt: new Date() }
-            }),
-            prisma.session.updateMany({
+                data: { passwordHash }
+            });
+            await transaction.session.updateMany({
                 where: { userId: user.id },
                 data: { revoked: true }
-            })
-        ]);
+            });
+        });
 
         return NextResponse.json({ ok: true });
     } catch (error) {
