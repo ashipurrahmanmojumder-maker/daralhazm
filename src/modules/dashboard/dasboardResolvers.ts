@@ -1,6 +1,5 @@
 import { prisma } from "@/src/lib/db";
 import { isAdmin } from "@/src/lib/isAdmin";
-import { redis } from "@/src/lib/redis"; // Redis client
 
 export const DashboardResolvers = {
   Query: {
@@ -17,9 +16,6 @@ export const DashboardResolvers = {
       const userRole = await isAdmin(userId);
       if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-      const cacheKey = `dashboard:metrics:${timeRange}`;
-      const cached = await redis.get(cacheKey);
-      if (cached) return cached;
 
       try {
         const now = new Date();
@@ -193,8 +189,6 @@ export const DashboardResolvers = {
           topProducts,
         };
 
-        // Cache for 30 sec
-        await redis.set(cacheKey, JSON.stringify(metrics), { ex: 30 });
 
         return metrics;
       } catch (error: any) {

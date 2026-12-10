@@ -38,7 +38,6 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
 function InnerProvider({ children }: { children: React.ReactNode }) {
   // now useSystemTheme works safely
   const { theme } = useSystemTheme();
-  console.log("🚀 ~ InnerProvider ~ theme:", theme);
 
   return (
     <ScrollToTopWrapper>

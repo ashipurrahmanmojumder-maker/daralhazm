@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mail, Phone, MapPin, Calendar, ArrowLeft, Store } from 'lucide-react';
 import Link from 'next/link';
+import { renderableRichText } from "@/src/lib/rich-text";
 
 interface LegalPageLayoutProps {
     title: string;
@@ -64,7 +65,7 @@ export default function LegalPageLayout({
                 prose-strong:text-[hsl(var(--foreground))] prose-strong:font-semibold
                 prose-a:text-[hsl(var(--primary))] prose-a:no-underline hover:prose-a:underline
                 dark:prose-invert"
-                            dangerouslySetInnerHTML={{ __html: content || '<p>Content is being updated. Please check back soon.</p>' }}
+                            dangerouslySetInnerHTML={{ __html: renderableRichText(content || '<p>Content is being updated. Please check back soon.</p>') }}
                         />
                     </div>
 

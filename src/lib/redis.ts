@@ -1,23 +1,24 @@
 import { Redis } from "@upstash/redis";
 import { isPlaceholderRedis } from "./environment";
 
-const localCache = new Map<string, string>();
+let redisClient: Redis | undefined;
 
 export const redis = isPlaceholderRedis()
   ? ({
-      get: async (key: string) => localCache.get(key) ?? null,
-      set: async (key: string, value: string) => {
-        localCache.set(key, value);
-        return "OK";
-      },
-      del: async (...keys: string[]) => {
-        for (const key of keys) localCache.delete(key);
-        return keys.length;
-      },
+      get: async () => null,
+      set: async () => "OK",
+      del: async () => 0,
     } as unknown as Redis)
-  : Redis.fromEnv();
-
-// export async function publishNotification(notification: any) {
-//   console.log("Publishing to Redis:", notification); // ✅ debug
-//   await redis.publish("NEW_NOTIFICATION", JSON.stringify(notification));
-// }
+  : new Proxy({} as Redis, {
+      get(_target, property) {
+        const url = process.env.UPSTASH_REDIS_REST_URL;
+        const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+        if (!url || !URL.canParse(url) || new URL(url).protocol !== "https:" ||
+          !token || token.length < 16 || /placeholder|example|changeme/i.test(token)) {
+          throw new Error("Redis service unavailable");
+        }
+        redisClient ??= new Redis({ url, token, retry: false, signal: () => AbortSignal.timeout(2000) });
+        const value = Reflect.get(redisClient, property, redisClient);
+        return typeof value === "function" ? value.bind(redisClient) : value;
+      },
+    });

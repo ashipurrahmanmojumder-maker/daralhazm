@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { csrfFetch } from "./csrf-fetch";
 
 declare global {
   interface Window {
@@ -23,7 +24,10 @@ function urlBase64ToUint8Array(base64String: string) {
 export function usePush() {
   useEffect(() => {
     const setup = async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+      if (!vapidPublic || !/^[A-Za-z0-9_-]{87}$/.test(vapidPublic) ||
+        !("serviceWorker" in navigator) || !("PushManager" in window) ||
+        !("Notification" in window)) return;
 
       try {
         // register service worker
@@ -33,11 +37,6 @@ export function usePush() {
         if (perm !== "granted") return;
 
         // subscribe
-        const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-        if (!vapidPublic) {
-          console.warn("VAPID public key missing; skipping push subscription");
-          return;
-        }
         const sub =
           (await reg.pushManager.getSubscription()) ||
           (await reg.pushManager.subscribe({
@@ -46,13 +45,14 @@ export function usePush() {
           }));
 
         // send to backend
-        await fetch("/api/save-subscription", {
+        const response = await csrfFetch("/api/save-subscription", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(sub),
         });
-      } catch (err) {
-        console.warn("Push setup failed:", err);
+        if (!response.ok) throw new Error();
+      } catch {
+        console.warn("Push registration unavailable");
       }
     };
 

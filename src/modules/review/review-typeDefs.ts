@@ -1,12 +1,11 @@
 import { gql } from "@apollo/client";
 
 export const ReviewTypeDefs = gql`
-  # type User {
-  #   id: ID!
-  #   name: String!
-  #   email: String!
-  #   emailVerified: String!
-  # }
+  type ReviewAuthor {
+    firstName: String!
+    lastName: String!
+    emailVerified: Boolean!
+  }
   type Review {
     id: ID!
     userId: String!
@@ -15,7 +14,7 @@ export const ReviewTypeDefs = gql`
     comment: String!
     createdAt: String
     updatedAt: String
-    user: User!
+    user: ReviewAuthor!
   }
 
   input ReviewCreate {

@@ -12,7 +12,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 
 const forgotPasswordSchema = z.object({
-    email: z.string().email("Please enter a valid email address"),
+    email: z.string().trim().email("Please enter a valid email address"),
 });
 
 type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
@@ -43,20 +43,20 @@ export default function ForgotPasswordPage() {
             });
 
             if (!res.ok) {
-                const errData = await res.json().catch(() => ({}));
-                toast.error(errData.error || "Failed to send reset code");
+                if (res.status === 429) toast.error("Too many requests. Wait a few minutes and try again.");
+                else if (res.status === 503) toast.error("Password recovery is temporarily unavailable. Try again later.");
+                else toast.error("Could not request a reset code. Check your email address and try again.");
                 return;
             }
 
             setEmailSent(true);
-            toast.success("Reset code sent! Check your email.");
+            toast.success("If the address is registered, check your inbox for a reset code.");
 
             // Redirect to reset password page after 2 seconds
             setTimeout(() => {
                 router.push(`/auth/reset-password?email=${encodeURIComponent(data.email)}`);
             }, 2000);
-        } catch (error) {
-            console.error("Forgot password error:", error);
+        } catch {
             toast.error("Something went wrong. Please try again.");
         } finally {
             setIsLoading(false);
@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
                             Check Your Email
                         </h2>
                         <p className="text-sm text-muted-foreground mb-4">
-                            We've sent a 6-digit code to <strong>{getValues("email")}</strong>
+                            If an account exists for <strong>{getValues("email")}</strong>, check your inbox for a 6-digit code.
                         </p>
                         <div className="bg-cream-50 p-4 rounded-lg">
                             <p className="text-sm text-charcoal-700">

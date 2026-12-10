@@ -9,16 +9,22 @@ export async function POST(req: Request) {
         const { token } = verifySchema.parse(await req.json());
 
         const th = sha256(token);
-        const row = await prisma.emailVerificationToken.findUnique({ where: { tokenHash: th } });
-        if (!row || row.usedAt || row.expiresAt < new Date()) return NextResponse.json({ error: 'bad_token' }, { status: 400 });
-
-        await prisma.$transaction([
-            prisma.user.update({ where: { id: row.userId }, data: { emailVerified: true } }),
-            prisma.emailVerificationToken.update({ where: { tokenHash: th }, data: { usedAt: new Date() } })
-        ]);
-        
-        return NextResponse.json({ ok: true });
-    } catch (error) {
+        const valid = await prisma.$transaction(async (transaction) => {
+            const now = new Date();
+            const row = await transaction.emailVerificationToken.findUnique({ where: { tokenHash: th } });
+            if (!row || row.usedAt || row.expiresAt <= now) return false;
+            const consumed = await transaction.emailVerificationToken.updateMany({
+                where: { tokenHash: th, usedAt: null, expiresAt: { gt: now } },
+                data: { usedAt: now },
+            });
+            if (consumed.count !== 1) return false;
+            await transaction.user.update({ where: { id: row.userId }, data: { emailVerified: true } });
+            return true;
+        });
+        return valid
+            ? NextResponse.json({ ok: true })
+            : NextResponse.json({ error: 'bad_token' }, { status: 400 });
+    } catch {
         return NextResponse.json({ ok: false }, { status: 500 });
     }
 }

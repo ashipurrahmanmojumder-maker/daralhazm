@@ -8,14 +8,11 @@ import {
   Mail,
   Globe,
   MapPin,
-  Save,
-  AlertCircle,
   Loader2,
   Trash2,
   Image as ImageIcon,
   Percent,
   Truck,
-  Map,
   PackageOpen,
   Zap,
   CalendarClock,
@@ -227,10 +224,7 @@ export default function StoreSettingsForm() {
 
     try {
       setIsUploading(true);
-      const result = await uploadToCloudinary(file, {
-        folder: "store/logos",
-        tags: ["logo"],
-      });
+      const result = await uploadToCloudinary(file, "branding");
       setValue("logoUrl", result.secure_url, { shouldDirty: true });
       toast.success("Logo uploaded");
     } catch (error: any) {

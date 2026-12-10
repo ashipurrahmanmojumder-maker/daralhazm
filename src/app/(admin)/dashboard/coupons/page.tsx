@@ -5,13 +5,11 @@ import { useQuery, useMutation } from "@apollo/client";
 import { motion } from "framer-motion";
 import {
   Plus,
-  Edit,
   Trash2,
   ToggleLeft,
   ToggleRight,
   Copy,
   Eye,
-  Calendar,
   Users,
   Percent,
   DollarSign,
@@ -32,7 +30,6 @@ import {
 import { formatPrice } from "@/src/lib/utils";
 import { CreateCouponModal } from "@/src/components/dashboard/coupons/CreateCouponModal";
 import type { Coupon } from "@/src/types/coupon";
-import Link from "next/link";
 
 // --- Types & Interfaces ---
 interface StatCardProps {

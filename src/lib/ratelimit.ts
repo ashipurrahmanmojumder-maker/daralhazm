@@ -1,9 +1,8 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { redis } from "./redis";
-import { isPlaceholderRedis } from "./environment";
-// import { Redis } from '@upstash/redis';
-// const redis = new redis({ url: process.env.UPSTASH_REDIS_REST_URL! });
+import { isPlaceholderDatabase, isPlaceholderRedis } from "./environment";
 export function createRateLimiter(
   limit: number,
   duration: `${number} s` | `${number} m` | `${number} h`
@@ -11,19 +10,30 @@ export function createRateLimiter(
   return new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(limit, duration),
-    prefix: "rl:",
+    prefix: "daralhazm:rl:v1",
+    timeout: 0,
+    ephemeralCache: false,
   });
 }
 
-// Call function dynamically
+const limiters = new Map<string, Ratelimit>();
 export async function rateLimit(
   key: string,
   limit: number = 5,
   duration: `${number} m` = "5 m"
 ) {
-  if (isPlaceholderRedis()) return true;
+  if (isPlaceholderRedis()) {
+    if (isPlaceholderDatabase()) return true;
+    throw new Error("Rate limiting service unavailable");
+  }
 
-  const limiter = createRateLimiter(limit, duration);
-  const { success } = await limiter.limit(key);
-  return success;
+  const policy = `${limit}:${duration}`;
+  let limiter = limiters.get(policy);
+  if (!limiter) {
+    limiter = createRateLimiter(limit, duration);
+    limiters.set(policy, limiter);
+  }
+  const identifier = createHash("sha256").update(key).digest("hex");
+  const result = await limiter.limit(identifier);
+  return result.success && result.reason !== "timeout";
 }

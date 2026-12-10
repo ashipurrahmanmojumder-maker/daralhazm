@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@apollo/client";
 import { motion } from "framer-motion";
-import { X, Calendar, Users, Percent, DollarSign, Truck } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
 import { CREATE_COUPON } from "@/src/modules/coupon/operations";

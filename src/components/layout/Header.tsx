@@ -43,6 +43,8 @@ export default function Header() {
   const totalItems = useCartStore((state) => state.getTotalItems());
   const wishlistItems = useWishlistStore((state) => state.getTotalItems());
   const { data: user } = useAuth();
+  const isAdmin = user?.role === "ADMIN" && user.emailVerified;
+  const accountHref = isAdmin ? "/dashboard" : user ? "/account/settings" : "/auth/login";
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -176,9 +178,10 @@ export default function Header() {
             )}
           </Link>
           <Link
-            href={user ? "/account/settings" : "/auth/login"}
+            href={accountHref}
             className={`${iconLinkClass} hidden xl:flex`}
-            aria-label="Your account"
+            aria-label={isAdmin ? "Admin Dashboard" : "Your account"}
+            title={isAdmin ? "Admin Dashboard" : "Your account"}
           >
             <UserRound className="h-5 w-5" aria-hidden="true" />
           </Link>
@@ -265,8 +268,8 @@ export default function Header() {
               <Link href="/wishlist" onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 border-b border-perfume-sand py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
                 <Heart className="h-4 w-4" aria-hidden="true" /> Wishlist
               </Link>
-              <Link href={user ? "/account/settings" : "/auth/login"} onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
-                <UserRound className="h-4 w-4" aria-hidden="true" /> Account
+              <Link href={accountHref} onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
+                <UserRound className="h-4 w-4" aria-hidden="true" /> {isAdmin ? "Admin Dashboard" : "Account"}
               </Link>
             </nav>
           </div>

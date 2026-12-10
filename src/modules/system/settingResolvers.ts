@@ -115,7 +115,6 @@ export const SettingResolvers = {
 
       try {
         const existingSettings = await prisma.storeSettings.findFirst();
-        console.log("🚀 ~ existingSettings:", existingSettings);
 
         let updatedSettings;
 

@@ -4,6 +4,7 @@ import { prisma } from '@/src/lib/db';
 import { resetPasswordWithCodeSchema } from '@/src/lib/zod';
 import { hashPassword } from '@/src/lib/password';
 import { rateLimit } from '@/src/lib/ratelimit';
+import { digestResetCode } from '@/src/lib/crypto';
 
 export async function POST(req: Request) {
     try {
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
         const resetToken = await prisma.passwordResetToken.findFirst({
             where: {
                 userId: user.id,
-                resetCode: code,
+                resetCode: digestResetCode(user.id, code),
                 usedAt: null,
                 expiresAt: { gte: new Date() }
             }
@@ -59,8 +60,7 @@ export async function POST(req: Request) {
         });
 
         return NextResponse.json({ ok: true });
-    } catch (error) {
-        console.error("Reset password error:", error);
+    } catch {
         return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
     }
 }

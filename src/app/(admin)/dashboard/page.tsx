@@ -9,7 +9,6 @@ import {
   ShoppingCart,
   Users,
   DollarSign,
-  Eye,
   Calendar,
   ArrowUpRight,
   ArrowDownRight,

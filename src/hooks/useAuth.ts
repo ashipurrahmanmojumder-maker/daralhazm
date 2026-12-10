@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery, UseQueryOptions } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { csrfFetch } from "@/src/lib/csrf-fetch";
+import { toast } from "sonner";
 
 export interface User {
   id: string;
@@ -48,7 +50,7 @@ export function useLogout(redirectTo: string) {
 
   return async function logout() {
     try {
-      const res = await fetch("/api/auth/logout", {
+      const res = await csrfFetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
       });
@@ -61,8 +63,8 @@ export function useLogout(redirectTo: string) {
       // optional redirect
       if (!redirectTo) return null;
       return router.push(redirectTo);
-    } catch (error) {
-      console.error("Logout error:", error);
+    } catch {
+      toast.error("Could not sign out. Please try again.");
     }
   };
 }

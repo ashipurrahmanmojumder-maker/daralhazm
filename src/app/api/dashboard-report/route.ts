@@ -4,54 +4,45 @@ import { prisma } from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 import path from "path";
-import fetch from "node-fetch";
 
 export async function GET(req: Request) {
   const actor = await getSessionUserId();
   if (!actor) return new Response("Unauthorized", { status: 401 });
   if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
   const url = new URL(req.url);
-  const days = parseInt(url.searchParams.get("days") || "7"); // default 7 days
-  const startDate = new Date();
+  const days = Number(url.searchParams.get("days") ?? "7");
+  if (!Number.isInteger(days) || days < 1 || days > 90) return new Response("Invalid reporting period", { status: 400 });
+  const endDate = new Date();
+  endDate.setHours(0, 0, 0, 0);
+  endDate.setDate(endDate.getDate() + 1);
+  const startDate = new Date(endDate);
   startDate.setDate(startDate.getDate() - days);
-  startDate.setHours(0, 0, 0, 0);
 
   // Aggregate data
   const totalRevenueAgg = await prisma.order.aggregate({
     _sum: { totalAmount: true },
-    where: { createdAt: { gte: startDate } },
+    where: { createdAt: { gte: startDate, lt: endDate } },
   });
   const totalRevenue = totalRevenueAgg._sum.totalAmount || 0;
 
   const ordersCount = await prisma.order.count({
-    where: { createdAt: { gte: startDate } },
+    where: { createdAt: { gte: startDate, lt: endDate } },
   });
   const customersCount = await prisma.user.count({
-    where: { createdAt: { gte: startDate } },
+    where: { createdAt: { gte: startDate, lt: endDate } },
   });
   const productsCount = await prisma.product.count();
 
-  const topProductsStats = await prisma.orderItem.groupBy({
-    by: ["productId"],
-    _sum: { quantity: true },
-    where: { order: { createdAt: { gte: startDate } } },
-    orderBy: { _sum: { quantity: "desc" } },
-    take: 20,
-  });
-
-  const topProducts = await Promise.all(
-    topProductsStats.map(async (item) => {
-      const product = await prisma.product.findUnique({
-        where: { id: item.productId },
-      });
-      const revenue = (item._sum.quantity || 0) * (product?.price || 0);
-      return {
-        name: product?.name || "-",
-        sales: item._sum.quantity || 0,
-        revenue: revenue.toFixed(2),
-      };
-    })
-  );
+  const topProducts = await prisma.$queryRaw<{ name: string; sales: bigint; revenue: number }[]>`
+    SELECT p.name, sum(i.quantity) AS sales, sum(i.quantity * i.price) AS revenue
+    FROM "OrderItem" i
+    JOIN "Order" o ON o.id = i."orderId"
+    JOIN "Product" p ON p.id = i."productId"
+    WHERE o."createdAt" >= ${startDate} AND o."createdAt" < ${endDate}
+    GROUP BY p.id, p.name
+    ORDER BY sales DESC, p.id
+    LIMIT 20
+  `;
 
   // Revenue & Orders per day
   const revenueTrend: number[] = [];
@@ -66,6 +57,7 @@ export async function GET(req: Request) {
 
     const dayOrders = await prisma.order.findMany({
       where: { createdAt: { gte: day, lt: nextDay } },
+      select: { totalAmount: true },
     });
 
     const dayRevenue = dayOrders.reduce((sum, o) => sum + o.totalAmount, 0);
@@ -81,7 +73,7 @@ export async function GET(req: Request) {
   );
   const boldFont = path.join(process.cwd(), "public/fonts/Poppins-Bold.ttf");
 
-  const pdfBuffer: Buffer = await new Promise(async (resolve) => {
+  const pdfBuffer: Buffer = await new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: "A4",
       margin: 50,
@@ -96,6 +88,7 @@ export async function GET(req: Request) {
 
     doc.on("data", (chunk: any) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
     // Footer helper
     const addFooter = () => {
       const footerY = doc.page.height - doc.page.margins.bottom - 40;
@@ -137,51 +130,31 @@ export async function GET(req: Request) {
       doc.font("Poppins").text(value, 180, y);
       y += 20;
     };
-    addKPI("Total Revenue:", `$${totalRevenue.toFixed(2)}`);
+    addKPI("Total order value:", `AED ${totalRevenue.toFixed(2)}`);
     addKPI("Total Orders:", ordersCount.toString());
     addKPI("Total Products:", productsCount.toString());
     addKPI("Total Customers:", customersCount.toString());
 
     y += 20;
 
-    // Revenue Chart
-    const revenueChartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(
-      JSON.stringify({
-        type: "line",
-        data: {
-          labels,
-          datasets: [
-            {
-              label: "Revenue",
-              data: revenueTrend,
-              borderColor: "blue",
-              fill: false,
-            },
-          ],
-        },
-      })
-    )}`;
-    const revenueRes = await fetch(revenueChartUrl);
-    const revenueBuffer = Buffer.from(await revenueRes.arrayBuffer());
-    doc.image(revenueBuffer, 50, y, { width: 500, height: 200 });
-    y += 220;
-
-    // Orders Chart
-    const ordersChartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(
-      JSON.stringify({
-        type: "bar",
-        data: {
-          labels,
-          datasets: [
-            { label: "Orders", data: ordersPerDay, backgroundColor: "green" },
-          ],
-        },
-      })
-    )}`;
-    const ordersRes = await fetch(ordersChartUrl);
-    const ordersBuffer = Buffer.from(await ordersRes.arrayBuffer());
-    doc.image(ordersBuffer, 50, y, { width: 500, height: 200 });
-    y += 220;
+    const drawChart = (label: string, values: number[], color: string) => {
+      const width = 480;
+      const height = 100;
+      const top = y + 24;
+      const ceiling = Math.max(1, ...values);
+      const stride = width / values.length;
+      doc.font("Poppins-Bold").fontSize(11).fillColor("#142e24").text(label, 50, y);
+      values.forEach((amount, index) => {
+        const bar = Math.max(0, amount) / ceiling * height;
+        doc.rect(50 + index * stride, top + height - bar, Math.max(1, stride - 3), bar).fill(color);
+      });
+      doc.font("Poppins").fontSize(9).fillColor("#4B5563");
+      doc.text(labels[0], 50, top + height + 4);
+      doc.text(labels.at(-1) ?? "", 415, top + height + 4, { width: 115, align: "right" });
+      y += 154;
+    };
+    drawChart("Order value (AED)", revenueTrend, "#286245");
+    drawChart("Orders", ordersPerDay, "#aa8c52");
 
     // Top Products Table
     doc.addPage();
@@ -194,10 +167,13 @@ export async function GET(req: Request) {
     y += 20;
 
     for (const item of topProducts) {
-      if (y > doc.page.height - 100) doc.addPage() && (y = 50);
+      if (y > doc.page.height - 100) {
+        doc.addPage();
+        y = 50;
+      }
       doc.font("Poppins").text(item.name, 50, y);
       doc.text(item.sales.toString(), 300, y);
-      doc.text(`$${item.revenue}`, 400, y);
+      doc.text(`AED ${item.revenue.toFixed(2)}`, 400, y);
       y += 20;
     }
 
@@ -208,6 +184,7 @@ export async function GET(req: Request) {
   return new NextResponse(new Uint8Array(pdfBuffer), {
     headers: {
       "Content-Type": "application/pdf",
+      "Cache-Control": "private, no-store",
       "Content-Disposition": `attachment; filename=dashboard-report-${days}-days.pdf`,
     },
   });

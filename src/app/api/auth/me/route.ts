@@ -2,12 +2,12 @@ import { prisma } from "@/src/lib/db";
 import { getSessionUserId } from "@/src/lib/session";
 import { NextResponse } from "next/server";
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    const userId: string | null = await getSessionUserId();
+    const userId = await getSessionUserId({ rotate: true });
 
     if (!userId)
-      return NextResponse.json(null, { status: 200 });
+      return NextResponse.json(null, { status: 200, headers: { "Cache-Control": "no-store" } });
 
     const user = await prisma.user.findUnique({
       where: {
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     if (!user)
       return NextResponse.json({ message: "User not found" }, { status: 404 });
     return NextResponse.json(user, { status: 200, headers: { "Cache-Control": "no-store" } });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 }

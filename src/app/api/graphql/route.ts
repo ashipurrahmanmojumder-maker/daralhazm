@@ -3,9 +3,8 @@ import { createSchema, createYoga } from "graphql-yoga";
 import { mergeResolvers, mergeTypeDefs } from "@graphql-tools/merge";
 import { ProductResolvers } from "@/src/modules/product/productResolvers";
 import { ProductTypeDefs } from "@/src/modules/product/product-typedefs";
-import { IResolvers } from "@graphql-tools/utils";
-import { YogaInitialContext } from "graphql-yoga";
 import { rateLimit } from "@/src/lib/ratelimit";
+import { emailLocale, type EmailLocale } from "@/src/lib/transactional-email";
 import { OrderTypeDefs } from "@/src/modules/order/order-typedefs";
 import { OrderResolvers } from "@/src/modules/order/orderResolvers";
 import { UserTypeDefs } from "@/src/modules/user/user-typeDefs";
@@ -69,6 +68,7 @@ const typeDefs = mergeTypeDefs([
 
 interface ContextType {
   userId: string | null;
+  emailLocale: EmailLocale;
 }
 
 const resolvers = mergeResolvers([
@@ -89,31 +89,32 @@ const resolvers = mergeResolvers([
   membershipResolvers,
   footerResolvers,
   SubscribeResolvers
-]) as IResolvers<any, ContextType & YogaInitialContext>;
+]);
 
 const schema = createSchema<ContextType>({
   typeDefs,
-  resolvers,
+  // Yoga and the resolver merger use independent versions of GraphQL Tools.
+  // Validate the merged resolver map against the executable schema in Yoga.
+  resolvers: resolvers as unknown as Parameters<typeof createSchema<ContextType>>[0]["resolvers"],
 });
 
 const yoga = createYoga<ContextType>({
   schema,
+  cors: false,
   fetchAPI: { Request, Response },
   context: async ({ request }) => {
     try {
       const userId = await getSessionUserId();
       const ip = request.headers.get("x-forwarded-for") || "unknown";
-      const key = `rate:${ip}`;
+      const key = userId ? `graphql:user:${userId}` : `graphql:anonymous:${ip}`;
       const limit = userId ? 150 : 60;
 
       const allowed = await rateLimit(key, limit, "1 m");
       if (!allowed) {
         throw new Error("Too many requests. Please try again later.");
       }
-      return { userId };
+      return { userId, emailLocale: emailLocale(request.headers.get("accept-language")) };
     } catch (error: any) {
-      console.error("GraphQL Context error:", error.message || error);
-
       // If it's the rate limit error, propagate it
       if (error.message?.includes("Too many requests")) {
         throw error;
@@ -125,7 +126,29 @@ const yoga = createYoga<ContextType>({
   },
 });
 
-const handleGraphQLRequest = async (request: Request): Promise<Response> =>
-  await yoga(request);
+const handleGraphQLRequest = async (request: Request): Promise<Response> => {
+  if (request.method === "POST") {
+    const origin = request.headers.get("origin");
+    const requestUrl = new URL(request.url);
+    const appUrl = process.env.APP_URL;
+    const localApp = appUrl && URL.canParse(appUrl) ? new URL(appUrl) : null;
+    const localHosts = ["localhost", "127.0.0.1", "[::1]"];
+    // Next dev can use a different loopback hostname in the Request URL.
+    const trustedLocalOrigin = process.env.NODE_ENV === "development" &&
+      localApp && origin === localApp.origin &&
+      localHosts.includes(localApp.hostname) && localHosts.includes(requestUrl.hostname) &&
+      localApp.protocol === requestUrl.protocol && localApp.port === requestUrl.port;
+    if (origin && origin !== requestUrl.origin && !trustedLocalOrigin) {
+      return Response.json({ errors: [{ message: "Cross-origin requests are forbidden" }] }, { status: 403 });
+    }
+    const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (contentType !== "application/json") {
+      return Response.json({ errors: [{ message: "Expected a JSON request" }] }, { status: 415 });
+    }
+  }
+  const response = await yoga(request);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+};
 
 export { handleGraphQLRequest as GET, handleGraphQLRequest as POST };

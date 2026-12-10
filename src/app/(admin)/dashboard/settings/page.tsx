@@ -9,7 +9,6 @@ import {
   Shield,
   CreditCard,
   Truck,
-  Mail,
   Palette,
   Database,
   ArrowRight,

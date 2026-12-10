@@ -6,7 +6,7 @@ export interface Review {
   comment: string;
   userId: string;
   productId: string;
-  user: User;
+  user: Pick<User, "firstName" | "lastName" | "emailVerified">;
   createdAt: string;
 }
 
@@ -19,7 +19,7 @@ export interface Product {
   price: number;
   compareAtPrice?: number;
   featuredImage: number;
-  images: { url: string; publicId?: string }[]; // better structure
+  images: { url: string; publicId?: string; altEn?: string | null; altAr?: string | null }[];
   category: string;
   subcategory?: string;
   tags: string[];

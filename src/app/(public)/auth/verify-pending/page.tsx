@@ -1,28 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { motion } from "framer-motion";
-import { Mail, ArrowRight, RefreshCw } from "lucide-react";
+import { Mail, ArrowRight } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
 export default function VerifyPendingPage() {
-  const [isResending, setIsResending] = useState(false);
   const router = useRouter();
-
-  const handleResendEmail = async () => {
-    setIsResending(true);
-    try {
-      // This would need to be implemented in the backend
-      // For now, we'll show a message
-      toast.success("Verification email sent! Please check your inbox.");
-    } catch {
-      toast.error("Failed to resend email. Please try again.");
-    } finally {
-      setIsResending(false);
-    }
-  };
 
   return (
     <div className="min-h-screen mt-4 bg-background flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -66,26 +50,6 @@ export default function VerifyPendingPage() {
 
             {/* Action Buttons */}
             <div className="space-y-3">
-              <Button
-                onClick={handleResendEmail}
-                variant="outline"
-                size="xl"
-                className="w-full group"
-                disabled={isResending}
-              >
-                {isResending ? (
-                  <>
-                    <RefreshCw className="mr-2 w-5 h-5 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="mr-2 w-5 h-5" />
-                    Resend Verification Email
-                  </>
-                )}
-              </Button>
-
               <Button
                 onClick={() => router.push("/auth/login")}
                 variant="luxury"

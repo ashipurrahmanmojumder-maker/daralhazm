@@ -4,6 +4,7 @@ import { setCookie, clearCookie, SESSION_COOKIE, getCookie } from './cookies';
 import { headers } from 'next/headers';
 
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days
+const ROTATION_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export async function createSession(userId: string) {
     const raw = randomToken(32);
@@ -20,24 +21,27 @@ export async function createSession(userId: string) {
             userAgent: ua, ip,
         }
     });
-    setCookie(SESSION_COOKIE, raw, SESSION_TTL);
+    await setCookie(SESSION_COOKIE, raw, SESSION_TTL);
 }
 
-export async function getSessionUserId() {
+export async function getSessionUserId({ rotate = false } = {}) {
     const raw = await getCookie(SESSION_COOKIE);
     if (!raw) return null;
     const tokenHash = sha256(raw);
     const s = await prisma.session.findUnique({ where: { tokenHash } });
-    if (!s || s.revoked || s.expiresAt < new Date()) return null;
+    const now = new Date();
+    if (!s || s.revoked || s.expiresAt <= now) return null;
 
-    // rotate every 24h
-    const needRotate = Date.now() - s.lastRotatedAt.getTime() > 24 * 60 * 60 * 1000;
-    if (needRotate) {
-        const newRaw = randomToken(32);
-        await prisma.$transaction([
-            prisma.session.update({ where: { tokenHash }, data: { tokenHash: sha256(newRaw), lastRotatedAt: new Date() } })
-        ]);
-        setCookie(SESSION_COOKIE, newRaw, Math.floor((s.expiresAt.getTime() - Date.now()) / 1000));
+    // Rotate only in the session route, where the response can set cookies.
+    if (rotate && now.getTime() - s.lastRotatedAt.getTime() >= ROTATION_INTERVAL_MS) {
+        const nextToken = randomToken(32);
+        const updated = await prisma.session.updateMany({
+            where: { id: s.id, tokenHash, revoked: false, expiresAt: { gt: now } },
+            data: { tokenHash: sha256(nextToken), lastRotatedAt: now },
+        });
+        if (updated.count !== 1) return null;
+        const remainingSeconds = Math.ceil((s.expiresAt.getTime() - now.getTime()) / 1000);
+        await setCookie(SESSION_COOKIE, nextToken, remainingSeconds);
     }
     return s.userId;
 }
@@ -45,7 +49,13 @@ export async function getSessionUserId() {
 export async function revokeSession() {
     const raw = await getCookie(SESSION_COOKIE);
     if (raw) {
-        await prisma.session.update({ where: { tokenHash: sha256(raw) }, data: { revoked: true } }).catch(() => { });
+        const session = await prisma.session.findUnique({
+            where: { tokenHash: sha256(raw) },
+            select: { id: true },
+        });
+        if (session) {
+            await prisma.session.updateMany({ where: { id: session.id }, data: { revoked: true } });
+        }
     }
-    clearCookie(SESSION_COOKIE);
+    await clearCookie(SESSION_COOKIE);
 }

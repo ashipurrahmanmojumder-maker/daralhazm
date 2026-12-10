@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Bell, Check, Loader2, X } from "lucide-react";
+import { Bell, Check, Loader2 } from "lucide-react";
 import { useQuery, useMutation, gql } from "@apollo/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";

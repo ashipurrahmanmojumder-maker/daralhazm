@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
-import { neonConfig, Pool } from "@neondatabase/serverless";
+import { neonConfig } from "@neondatabase/serverless";
 import ws from "ws";
 
 // Polyfill WebSocket for environments where it's not natively available (like Node.js)
@@ -38,6 +38,13 @@ declare global {
   var prismaGlobal: ReturnType<typeof prismaClientSingleton> | undefined;
 }
 
-export const prisma = globalThis.prismaGlobal ?? prismaClientSingleton();
+let client = globalThis.prismaGlobal;
 
-if (process.env.NODE_ENV !== "production") globalThis.prismaGlobal = prisma;
+export const prisma = new Proxy({} as PrismaClient, {
+  get(_target, property) {
+    client ??= prismaClientSingleton();
+    if (process.env.NODE_ENV !== "production") globalThis.prismaGlobal = client;
+    const value = Reflect.get(client, property, client);
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});

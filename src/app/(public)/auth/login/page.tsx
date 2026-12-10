@@ -17,7 +17,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 function LoginFormWrapper() {
   const [mounted, setMounted] = useState(false);
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const callbackUrl = searchParams.get("callbackUrl");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -57,20 +57,22 @@ function LoginFormWrapper() {
           "x-csrf-token": csrf,
         },
         credentials: "include",
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, callbackUrl }),
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         toast.error(errData.error || "Login failed");
+        return;
       }
 
       const d = await res.json();
       toast.success("Login Success");
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
-      router.push(callbackUrl);
-    } catch (error) {
-      console.error("Login error:", error);
+      router.replace(d.redirectTo);
+      router.refresh();
+    } catch {
+      toast.error("Login failed. Please try again.");
     } finally {
       setIsLoading(false);
     }

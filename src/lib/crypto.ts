@@ -1,4 +1,4 @@
-import { randomBytes, randomInt, createHash, timingSafeEqual } from 'crypto';
+import { randomBytes, randomInt, createHash, createHmac, timingSafeEqual } from 'crypto';
 
 export function randomToken(bytes = 32) {
   return randomBytes(bytes).toString('base64url'); // send to user (cookie/link)
@@ -16,4 +16,12 @@ export function safeEqual(a: string, b: string) {
 export function generateResetCode(): string {
   const code = randomInt(100000, 1000000).toString();
   return code;
+}
+
+export function digestResetCode(userId: string, code: string) {
+  const secret = process.env.CSRF_COOKIE_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32) throw new Error("Reset code protection unavailable");
+  return createHmac("sha256", secret)
+    .update(JSON.stringify(["password-reset", userId, code]))
+    .digest("base64url");
 }

@@ -124,7 +124,7 @@ export function CreatePromotionModal({
     watch,
     reset,
     formState: { errors },
-  } = useForm<PromotionFormValues>({
+  } = useForm<z.input<typeof promotionSchema>, unknown, PromotionFormValues>({
     resolver: zodResolver(promotionSchema),
     defaultValues: {
       name: "",
@@ -250,10 +250,7 @@ export function CreatePromotionModal({
       setIsUploading(true);
       toast.loading("Uploading image...");
 
-      const result = await uploadToCloudinary(file, {
-        folder: "promotions/banners",
-        tags: ["promo", "banner"],
-      });
+      const result = await uploadToCloudinary(file, "promotions");
 
       setValue("imageUrl", result.secure_url, { shouldValidate: true });
       toast.success("Image uploaded successfully");

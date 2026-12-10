@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import { getWebPush } from "./webpush";
+import { isPushEndpoint } from "./push-endpoint";
 
 type PushPayload = { title: string; body: string; url?: string; data?: any };
 
@@ -7,8 +8,7 @@ export async function sendPushToAll(payload: PushPayload) {
   let webpush;
   try {
     webpush = getWebPush();
-  } catch (err) {
-    console.warn("WebPush not configured, skipping push sends.", err);
+  } catch {
     return;
   }
 
@@ -17,6 +17,7 @@ export async function sendPushToAll(payload: PushPayload) {
 
   await Promise.all(
     subs.map(async (sub) => {
+      if (!isPushEndpoint(sub.endpoint)) return;
       try {
         await webpush.sendNotification(
           {
@@ -28,7 +29,6 @@ export async function sendPushToAll(payload: PushPayload) {
       } catch (err: any) {
         // If subscription is gone/invalid, remove it
         const status = err?.statusCode || err?.status;
-        console.warn("Push send error", status, err?.message || err);
         if (status === 404 || status === 410) {
           await prisma.pushSubscription.delete({ where: { id: sub.id } });
         }

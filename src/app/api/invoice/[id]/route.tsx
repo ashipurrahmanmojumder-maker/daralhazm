@@ -34,11 +34,10 @@ export async function GET(
       },
     });
 
-    const storeSettings = await prisma.storeSettings.findFirst();
-
     if (!order || (!admin && order.userId !== actor)) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
+    const storeSettings = await prisma.storeSettings.findFirst();
 
     // 2. Prepare Data for Invoice Component
     // Map Order to InvoiceDisplayData
@@ -77,12 +76,12 @@ export async function GET(
     const companyInfo = storeSettings
       ? {
         name: storeSettings.storeName,
-        sub: storeSettings.description || "CHOCOLATES & FLOWERS",
+        sub: storeSettings.description || "DAR AL-HAZM PERFUME",
         address: storeSettings.address,
         email: storeSettings.supportEmail,
         phone: storeSettings.phoneNumber,
         logoUrl: storeSettings.logoUrl,
-        legal: "MISK BLOOMING CHOCOLATES & FLOWERS (SPS-L.L.C)",
+        legal: storeSettings.storeName,
       }
       : undefined;
 
@@ -99,8 +98,7 @@ export async function GET(
         "Content-Disposition": `attachment; filename=invoice-${orderId}.pdf`,
       },
     });
-  } catch (error) {
-    console.error("Invoice Generation Error:", error);
+  } catch {
     return NextResponse.json(
       {
         error: "Failed to generate invoice",

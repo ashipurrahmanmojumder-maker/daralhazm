@@ -169,9 +169,8 @@ export const membershipResolvers = {
         await sendMembershipCardEmail(card, card.user);
 
         return true;
-      } catch (error: any) {
-        console.error(error);
-        throw new Error(error.message || "Failed to send email");
+      } catch {
+        throw new Error("Failed to send membership email");
       }
     }
   },

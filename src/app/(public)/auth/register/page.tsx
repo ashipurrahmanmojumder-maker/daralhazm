@@ -6,7 +6,6 @@ import { Eye, EyeOff, Mail, Lock, User, Phone, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Button } from "../../../../components/ui/button";
 import { RegisterInput, registerSchema } from "@/src/lib/zod";
 import { toast } from "sonner";
@@ -65,7 +64,6 @@ export default function RegisterPage() {
 
       const d = await res.json();
 
-      console.log("Register data:", d);
       // Show success message with email verification info
       toast.success(
         "Account created successfully! Please check your email to verify your account."

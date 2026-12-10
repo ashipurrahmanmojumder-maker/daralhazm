@@ -1,23 +1,16 @@
 import { prisma } from "@/src/lib/db";
-import { isAdmin } from "@/src/lib/isAdmin";
-import { redis } from "@/src/lib/redis";
+import { invalidateProducts } from "@/src/lib/catalog-cache";
+
+const publicAuthor = { firstName: true, lastName: true, emailVerified: true } as const;
 
 export const ReviewResolvers = {
   Query: {
     reviews: async (_: any) => {
       try {
-        const cache = await redis.get(`reviews`);
-        if (cache) {
-          return cache;
-        }
-        const reviews = await prisma.review.findMany({
-          include: { user: true },
+        return await prisma.review.findMany({
+          where: { product: { status: "active" } },
+          include: { user: { select: publicAuthor } },
         });
-        console.log(reviews);
-        await redis.set(`reviews`, JSON.stringify(reviews), {
-          ex: 60 * 60,
-        });
-        return reviews;
       } catch (error: any) {
         throw new Error(error.message);
       }
@@ -35,13 +28,13 @@ export const ReviewResolvers = {
           userId: string;
           slug: string;
         };
-      }
+      },
+      context: { userId: string | null }
     ) => {
       try {
-        const { rating, comment, productId, userId, slug } = args.data;
-        if (!userId) throw new Error("user id not found");
-        const user = await isAdmin(userId);
-        if (!user) throw new Error("User not login");
+        const { rating, comment, productId } = args.data;
+        const { userId } = context;
+        if (!userId || userId !== args.data.userId) throw new Error("Forbidden");
 
         const review = await prisma.review.create({
           data: {
@@ -50,11 +43,9 @@ export const ReviewResolvers = {
             userId: userId,
             productId: productId,
           },
+          include: { user: { select: publicAuthor } },
         });
-        await redis.del("reviews");
-        await redis.del("allProducts");
-        await redis.del("featured-products");
-        await redis.del(`product:${slug}`);
+        await invalidateProducts();
         return review;
       } catch (error: any) {
         throw new Error(error.message);

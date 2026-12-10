@@ -6,6 +6,7 @@ import { loginSchema } from '@/src/lib/zod';
 import { createSession } from '@/src/lib/session';
 import { rateLimit } from '@/src/lib/ratelimit';
 import { verifyCsrf } from '@/src/lib/csrf';
+import { loginDestination } from '@/src/lib/login-destination';
 
 export async function POST(req: Request) {
     try {
@@ -14,7 +15,8 @@ export async function POST(req: Request) {
 
         if (!(await rateLimit(`login:${ip}`, 5, "1 m"))) return NextResponse.json({ error: 'rate limit reached' }, { status: 429 });
 
-        const { email, password } = loginSchema.parse(await req.json());
+        const body = await req.json();
+        const { email, password } = loginSchema.parse(body);
 
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
@@ -25,8 +27,10 @@ export async function POST(req: Request) {
         if (!user.emailVerified) return NextResponse.json({ error: 'Email unverified' }, { status: 403 });
 
         await createSession(user.id);
-        return NextResponse.json({ ok: true });
-    } catch (error: any) {
+        return NextResponse.json({ ok: true, role: user.role, redirectTo: loginDestination(user.role, body.callbackUrl) }, {
+            headers: { 'Cache-Control': 'no-store' },
+        });
+    } catch {
         return NextResponse.json({ ok: false }, { status: 500 })
     }
 }
