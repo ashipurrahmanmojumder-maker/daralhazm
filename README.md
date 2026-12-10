@@ -40,7 +40,7 @@ pnpm lint
 pnpm build
 ```
 
-The production build skips the repository's integrated type and lint checks, so run those commands separately. The latest full lint run reports substantial inherited repository-wide debt; targeted lint on the Phase 2.2 changes passed. See [docs/DEVELOPMENT_PROGRESS.md](./docs/DEVELOPMENT_PROGRESS.md).
+The production build runs its integrated type and lint checks. Run the standalone checks for more focused feedback, and run the mocked security suite with `pnpm test --runInBand`. Use isolated development or placeholder service configuration for local verification. See [the development progress log](./docs/DEVELOPMENT_PROGRESS.md) for current results.
 
 ## Environment and integrations
 

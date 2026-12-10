@@ -1,0 +1,172 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -316,6 +316,9 @@ model Order {
+   invoice             Invoice?
+   user                User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+   items               OrderItem[]
++  paymentAttempts PaymentAttempt[]
++  codCollections CodCollection[]
++  emailOutbox EmailOutbox[]
+ }
+ 
+ model OrderItem {
+@@ -331,6 +334,7 @@ model OrderItem {
+ 
+   @@index([orderId])
+   @@index([productId])
++  inventoryReservation InventoryReservation?
+ }
+ 
+ model PaymentSetting {
+@@ -761,3 +765,150 @@ model MediaAsset {
+   @@index([cloudName, sha256])
+   @@index([uploadedById])
+ }
++
++model PaymentAttempt {
++  id                  String   @id @default(uuid())
++  orderId             String
++  order               Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
++  providerAccount     String
++  sandbox             Boolean
++  generation          Int
++  idempotencyKey      String
++  checkoutSessionId   String?
++  paymentIntentId     String?
++  expectedMinor       Int
++  currency            String   @default("AED") @db.Char(3)
++  state               PaymentAttemptState @default(CREATING)
++  expiresAt           DateTime @db.Timestamptz(3)
++  nextReconcileAt     DateTime @db.Timestamptz(3)
++  createdAt           DateTime @default(now()) @db.Timestamptz(3)
++  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
++  events              PaymentEvent[]
++  refunds             PaymentRefund[]
++
++  @@unique([orderId, generation])
++  @@unique([providerAccount, sandbox, idempotencyKey])
++  @@unique([providerAccount, sandbox, checkoutSessionId])
++  @@unique([providerAccount, sandbox, paymentIntentId])
++  @@index([state, nextReconcileAt])
++}
++
++model InventoryReservation {
++  orderItemId String @id
++  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
++  quantity    Int
++  expiresAt   DateTime @db.Timestamptz(3)
++  consumedAt  DateTime? @db.Timestamptz(3)
++  releasedAt  DateTime? @db.Timestamptz(3)
++  createdAt   DateTime @default(now()) @db.Timestamptz(3)
++
++  @@index([expiresAt])
++}
++
++model PaymentEvent {
++  id              String @id @default(uuid())
++  attemptId       String?
++  attempt         PaymentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Restrict)
++  providerAccount String
++  sandbox         Boolean
++  providerEventId String
++  eventType       String
++  objectId        String
++  state           ReconciliationJobState @default(PENDING)
++  attempts        Int @default(0)
++  nextAttemptAt   DateTime @default(now()) @db.Timestamptz(3)
++  leaseUntil      DateTime? @db.Timestamptz(3)
++  leaseToken      String?
++  processedAt     DateTime? @db.Timestamptz(3)
++  createdAt       DateTime @default(now()) @db.Timestamptz(3)
++
++  @@unique([providerAccount, sandbox, providerEventId])
++  @@index([state, nextAttemptAt])
++  @@index([attemptId])
++}
++
++model PaymentRefund {
++  id               String @id @default(uuid())
++  attemptId        String
++  attempt          PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
++  requestKey       String @unique
++  providerRefundId String? @unique
++  amountMinor      Int
++  state            PaymentRefundState @default(REQUESTED)
++  operatorId       String?
++  reasonCode       String
++  nextReconcileAt  DateTime @default(now()) @db.Timestamptz(3)
++  createdAt        DateTime @default(now()) @db.Timestamptz(3)
++  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
++
++  @@index([attemptId, state])
++  @@index([state, nextReconcileAt])
++}
++
++model CodCollection {
++  id                String @id @default(uuid())
++  orderId           String
++  order             Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
++  requestKey        String @unique
++  amountMinor       Int
++  state             CodCollectionState
++  operatorId        String
++  courierReference  String?
++  collectedAt       DateTime @db.Timestamptz(3)
++  createdAt         DateTime @default(now()) @db.Timestamptz(3)
++
++  @@index([orderId, createdAt])
++}
++
++model EmailOutbox {
++  id                String @id @default(uuid())
++  orderId           String
++  order             Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
++  logicalEventKey   String @unique
++  eventType         String
++  locale            String @db.VarChar(5)
++  templateVersion   Int
++  encryptedSnapshot Bytes?
++  state             ReconciliationJobState @default(PENDING)
++  attempts          Int @default(0)
++  nextAttemptAt     DateTime @default(now()) @db.Timestamptz(3)
++  leaseUntil        DateTime? @db.Timestamptz(3)
++  leaseToken        String?
++  providerMessageId String? @unique
++  acceptedAt        DateTime? @db.Timestamptz(3)
++  lastErrorCode     String?
++  createdAt         DateTime @default(now()) @db.Timestamptz(3)
++
++  @@index([state, nextAttemptAt])
++  @@index([orderId])
++}
++
++enum PaymentAttemptState {
++  CREATING
++  OPEN
++  UNCERTAIN
++  PAID
++  EXPIRED
++  CANCELLED
++}
++
++enum PaymentRefundState {
++  REQUESTED
++  UNCERTAIN
++  PENDING
++  SUCCEEDED
++  FAILED
++  CANCELLED
++}
++
++enum CodCollectionState {
++  VERIFIED
++  DISCREPANCY
++}
++
++enum ReconciliationJobState {
++  PENDING
++  RUNNING
++  COMPLETED
++  DEAD
++}

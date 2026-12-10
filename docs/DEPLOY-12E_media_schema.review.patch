@@ -1,0 +1,192 @@
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index d99128d..9499acc 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -17,6 +17,11 @@ model Category {
+   createdAt     DateTime      @default(now())
+   updatedAt     DateTime      @updatedAt
+   subcategories SubCategory[]
++
++  mediaAssetId String?
++  mediaAsset MediaAsset? @relation("CategoryMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([mediaAssetId])
+ }
+ 
+ model SubCategory {
+@@ -53,6 +58,11 @@ model HomePageContent {
+   updatedAt          DateTime @updatedAt
+ 
+   @@index([id])
++
++  giftSetMediaAssetId String?
++  giftSetMediaAsset MediaAsset? @relation("GiftSetMedia", fields: [giftSetMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([giftSetMediaAssetId])
+ }
+ 
+ model Collection {
+@@ -61,6 +71,11 @@ model Collection {
+   collectionDesc  String
+   createdAt       DateTime @default(now())
+   updatedAt       DateTime @updatedAt
++
++  mediaAssetId String?
++  mediaAsset MediaAsset? @relation("CollectionMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([mediaAssetId])
+ }
+ 
+ model AboutPageContent {
+@@ -77,6 +92,14 @@ model AboutPageContent {
+   team       Json
+   createdAt  DateTime @default(now())
+   updatedAt  DateTime @updatedAt
++
++  heroMediaAssetId String?
++  heroMediaAsset MediaAsset? @relation("AboutHeroMedia", fields: [heroMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++  storyMediaAssetId String?
++  storyMediaAsset MediaAsset? @relation("BrandStoryMedia", fields: [storyMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([heroMediaAssetId])
++  @@index([storyMediaAssetId])
+ }
+ 
+ model ContactPageContent {
+@@ -88,6 +111,11 @@ model ContactPageContent {
+   createdAt   DateTime @default(now())
+   updatedAt   DateTime @updatedAt
+   mapEmbedUrl String?  @default("")
++
++  heroMediaAssetId String?
++  heroMediaAsset MediaAsset? @relation("ContactHeroMedia", fields: [heroMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([heroMediaAssetId])
+ }
+ 
+ model FooterContent {
+@@ -165,6 +193,14 @@ model HeroSlide {
+   buttons     Json?
+   createdAt   DateTime @default(now())
+   updatedAt   DateTime @updatedAt
++
++  desktopMediaAssetId String?
++  desktopMediaAsset MediaAsset? @relation("DesktopHeroMedia", fields: [desktopMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++  mobileMediaAssetId String?
++  mobileMediaAsset MediaAsset? @relation("MobileHeroMedia", fields: [mobileMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([desktopMediaAssetId])
++  @@index([mobileMediaAssetId])
+ }
+ 
+ model Invoice {
+@@ -352,6 +388,11 @@ model Product {
+   @@index([price])
+   @@index([id])
+   @@index([slug])
++
++  featuredGalleryImageId String?
++  featuredGalleryImage CloudinaryImage? @relation("FeaturedGalleryImage", fields: [id, featuredGalleryImageId], references: [productId, id], onDelete: NoAction, onUpdate: NoAction, map: "Product_featuredGalleryImage_fkey")
++
++  @@index([featuredGalleryImageId])
+ }
+ 
+ model VariantOption {
+@@ -378,6 +419,17 @@ model CloudinaryImage {
+   publicId  String
+   productId String?
+   product   Product? @relation(fields: [productId], references: [id])
++
++  position Int?
++  altEn String? @db.VarChar(300)
++  altAr String? @db.VarChar(300)
++  mediaAssetId String?
++  mediaAsset MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++  featuredBy Product[] @relation("FeaturedGalleryImage")
++
++  @@unique([productId, position])
++  @@unique([productId, id])
++  @@index([mediaAssetId])
+ }
+ 
+ model Review {
+@@ -410,6 +462,11 @@ model Promotion {
+   products      String[]
+   createdAt     DateTime      @default(now())
+   updatedAt     DateTime      @updatedAt
++
++  mediaAssetId String?
++  mediaAsset MediaAsset? @relation("PromotionMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([mediaAssetId])
+ }
+ 
+ model Sales {
+@@ -469,6 +526,11 @@ model StoreSettings {
+   cookiePolicy          String?        @db.Text
+   termsConditions       String?        @db.Text
+   shippingPolicy        String?        @db.Text
++
++  logoMediaAssetId String?
++  logoMediaAsset MediaAsset? @relation("BrandLogoMedia", fields: [logoMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
++
++  @@index([logoMediaAssetId])
+ }
+ 
+ model ThemeSetting {
+@@ -498,6 +560,8 @@ model User {
+   PasswordResetToken     PasswordResetToken[]
+   Review                 Review[]
+   sessions               Session[]
++
++  mediaUploads MediaAsset[]
+ }
+ 
+ model Session {
+@@ -654,3 +718,46 @@ enum Role {
+   ADMIN
+   GUEST
+ }
++
++enum MediaAssetStatus {
++  ACTIVE
++  RETIRED
++  DELETED
++}
++
++model MediaAsset {
++  id String @id @default(uuid())
++  cloudName String
++  providerAssetId String
++  publicId String
++  version BigInt
++  secureUrl String
++  format String
++  width Int
++  height Int
++  bytes Int
++  sha256 String
++  altEn String? @db.VarChar(300)
++  altAr String? @db.VarChar(300)
++  status MediaAssetStatus @default(ACTIVE)
++  uploadedById String?
++  createdAt DateTime @default(now())
++  updatedAt DateTime @default(now()) @updatedAt
++  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
++  galleryImages CloudinaryImage[]
++  desktopHeroMedia HeroSlide[] @relation("DesktopHeroMedia")
++  mobileHeroMedia HeroSlide[] @relation("MobileHeroMedia")
++  categoryMedia Category[] @relation("CategoryMedia")
++  collectionMedia Collection[] @relation("CollectionMedia")
++  promotionMedia Promotion[] @relation("PromotionMedia")
++  giftSetMedia HomePageContent[] @relation("GiftSetMedia")
++  aboutHeroMedia AboutPageContent[] @relation("AboutHeroMedia")
++  brandStoryMedia AboutPageContent[] @relation("BrandStoryMedia")
++  contactHeroMedia ContactPageContent[] @relation("ContactHeroMedia")
++  brandLogoMedia StoreSettings[] @relation("BrandLogoMedia")
++
++  @@unique([cloudName, providerAssetId])
++  @@unique([cloudName, publicId])
++  @@index([cloudName, sha256])
++  @@index([uploadedById])
++}
