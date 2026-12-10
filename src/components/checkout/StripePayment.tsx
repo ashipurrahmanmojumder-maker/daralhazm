@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { loadStripe } from "@stripe/stripe-js";
+import { loadStripe } from "@stripe/stripe-js/pure";
 import {
   Elements,
   PaymentElement,
@@ -11,10 +11,9 @@ import {
 import { Button } from "../ui/button";
 import { Loader2, CreditCard, Shield } from "lucide-react";
 
-// Initialize Stripe
-const stripePromise = loadStripe(
-  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
-);
+const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = stripeKey && /^pk_test_[a-zA-Z0-9]{16,}$/.test(stripeKey) &&
+  !/placeholder|example|changeme/i.test(stripeKey) ? loadStripe(stripeKey) : null;
 
 interface StripePaymentProps {
   clientSecret: string;
@@ -31,6 +30,7 @@ export function StripePayment({
   onSuccess,
   onError,
 }: StripePaymentProps) {
+  if (!stripePromise) return <p role="status">Card payment is unavailable.</p>;
   const options = {
     clientSecret,
     appearance: {
@@ -43,7 +43,6 @@ export function StripePayment({
       },
     },
   };
-  console.log("🚀 ~ StripePayment ~ clientSecret:", clientSecret);
   return (
     <Elements stripe={stripePromise} options={options}>
       <PaymentForm

@@ -1,11 +1,47 @@
 import { prisma } from "@/src/lib/db";
+import { createHash } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { GraphQLError } from "graphql";
+import { minimumStripeAedMinor, toAedMinorUnits } from "@/src/lib/checkout-money";
 // Force TS Re-eval
 import { isAdmin } from "@/src/lib/isAdmin";
 import { sendPushToAll } from "@/src/lib/notify";
-import { hashPassword } from "@/src/lib/password";
-import { redis } from "@/src/lib/redis";
+import { invalidateProducts } from "@/src/lib/catalog-cache";
 import { sendOrderConfirmationEmail } from "@/src/lib/email";
-import { randomBytes } from "crypto";
+import type { EmailLocale } from "@/src/lib/transactional-email";
+import { getStripe, getStripeWebhookSecret } from "@/src/lib/stripe";
+import { checkoutExpiry, fulfillmentFilter, paymentLifecycleEnabled } from "@/src/lib/order-lifecycle";
+import { lockOrder, queueOrderEmail, releaseDurableOrder } from "@/src/lib/durable-order";
+import { after } from "next/server";
+const checkoutMaxAttempts = 3;
+
+function checkoutConflictCode(error: unknown) {
+  if (!error || typeof error !== "object" || !("code" in error)) return null;
+  if (error.code === "P2034" || error.code === "40001" || error.code === "40P01") return error.code;
+  if (error.code === "P2010" && "meta" in error && error.meta &&
+      typeof error.meta === "object" && "code" in error.meta &&
+      (error.meta.code === "40001" || error.meta.code === "40P01")) return error.meta.code;
+  return null;
+}
+
+async function retryCheckout<T>(attempt: () => Promise<T>): Promise<T> {
+  for (let number = 1; ; number++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      const code = checkoutConflictCode(error);
+      if (!code) throw error;
+      console.warn("Checkout database conflict", { code, attempt: number });
+      if (number === checkoutMaxAttempts) {
+        throw new GraphQLError("Checkout is busy. Please try placing your order again.", {
+          extensions: { code: "CHECKOUT_BUSY" },
+        });
+      }
+      await delay(number * 25 + Math.floor(Math.random() * 25));
+    }
+  }
+}
+
 export interface OrderItemInput {
   productId: string;
   quantity: number;
@@ -15,6 +51,7 @@ export interface OrderItemInput {
 }
 
 export interface CreateOrderInput {
+  checkoutAttemptId: string;
   userId?: string; // Optional for guest checkout
   isGuest?: boolean; // Flag to identify guest checkout
 
@@ -90,17 +127,12 @@ export const OrderResolvers = {
         const userRole = await isAdmin(userId);
         // 🔹 Admin check
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
-        const orderCache = await redis.get("allOrders");
-        if (orderCache) {
-          return orderCache;
-        }
         const orders = await prisma.order.findMany({
           orderBy: {
             createdAt: "desc",
           },
         });
         if (!orders) throw new Error("Orders not available");
-        await redis.set("allOrders", JSON.stringify(orders), { ex: 60 * 5 });
         return orders;
       } catch (error: any) {
         throw new Error(error.message);
@@ -113,10 +145,6 @@ export const OrderResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Unauthorized");
 
-        const cache = await redis.get("orderStats");
-        if (cache) {
-          return cache;
-        }
         const [
           totalOrders,
           pending,
@@ -145,7 +173,6 @@ export const OrderResolvers = {
           cancelled,
           revenue: revenue._sum.totalAmount || 0,
         };
-        await redis.set("orderStats", JSON.stringify(stats), { ex: 60 * 5 });
         return stats;
       } catch (error: any) {
         throw new Error(error.message);
@@ -175,7 +202,7 @@ export const OrderResolvers = {
         const isOwner = Boolean(context.userId && order?.userId === context.userId);
         const guestEmailMatches = Boolean(
           !context.userId &&
-          order?.user?.isGuest &&
+          (order?.userId === null || order?.user?.isGuest) &&
           args.email &&
           order.email.toLowerCase() === args.email.trim().toLowerCase()
         );
@@ -194,10 +221,6 @@ export const OrderResolvers = {
         const { userId } = args;
 
         if (!userId || !context.userId || (context.userId !== userId && (await isAdmin(context.userId)).role !== "ADMIN")) throw new Error("Forbidden");
-        // const cache = await redis.get(`ordersByUser:${userId}`);
-        // if (cache) {
-        //   return cache;
-        // }
         const orders = await prisma.order.findMany({
           where: { userId },
           orderBy: { createdAt: "desc" },
@@ -211,9 +234,6 @@ export const OrderResolvers = {
         });
 
         if (!orders) throw new Error("No orders found for this user");
-        await redis.set(`ordersByUser:${userId}`, JSON.stringify(orders), {
-          ex: 60 * 2,
-        });
         return orders;
       } catch (error) {
         throw new Error((error as Error).message);
@@ -221,33 +241,47 @@ export const OrderResolvers = {
     },
   },
   Mutation: {
-    createOrder: async (_: any, { input }: { input: CreateOrderInput }) => {
+    createOrder: async (_: unknown, { input }: { input: CreateOrderInput }, context: { userId: string | null; emailLocale?: EmailLocale }) => retryCheckout(async () => {
+      let orderId: string | undefined;
+      const orderRelations = {
+        items: { include: { product: true } },
+        user: true,
+        couponUsage: { include: { coupon: true } },
+      } as const;
       try {
-        const { isGuest, couponCode, items: inputItems, userId: inputUserId, ...orderInput } = input;
+        const {
+          isGuest, couponCode, items: inputItems, userId: inputUserId,
+          stripePaymentId, cardLast4, checkoutAttemptId, ...orderInput
+        } = input;
+        if (stripePaymentId || cardLast4) throw new Error("Payment details must come from Stripe");
+        const userId = context.userId;
+        if (inputUserId && inputUserId !== userId) throw new Error("Forbidden");
+        if (!userId && isGuest === false) throw new Error("Authentication required");
+        if (!inputItems.length || inputItems.some((item) =>
+          !Number.isSafeInteger(item.quantity) || item.quantity < 1
+        )) {
+          throw new Error("Invalid order quantities");
+        }
         if (inputItems.some((item) => item.productId.startsWith("preview-"))) {
           throw new Error("Development preview items cannot be ordered");
         }
-        let userId = inputUserId;
-
-        // 1. Guest User Logic
-        if (isGuest && !userId) {
-          const password = randomBytes(4).toString("hex");
-          const passwordHash = await hashPassword(password);
-
-          const user = await prisma.user.upsert({
-            where: { email: input.email.toLowerCase() },
-            update: {}, // Don't overwrite existing user data if they already exist
-            create: {
-              firstName: input.firstName,
-              lastName: input.lastName,
-              phoneNumber: input.phone,
-              email: input.email.toLowerCase(),
-              passwordHash,
-              isGuest: true,
-            },
-          });
-          userId = user.id;
+        if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(checkoutAttemptId)) {
+          throw new Error("Invalid checkout attempt");
         }
+        orderId = createHash("sha256").update(JSON.stringify([
+          userId, userId ? null : input.email.trim().toLowerCase(), checkoutAttemptId.toLowerCase(),
+        ])).digest("hex").slice(0, 32);
+        const existingOrder = await prisma.order.findUnique({ where: { id: orderId }, include: orderRelations });
+        if (existingOrder) return existingOrder;
+        const checkoutUrl = process.env.NEXT_PUBLIC_URL;
+        if (input.paymentMethod === "STRIPE" &&
+          (!getStripe() || !getStripeWebhookSecret() || !checkoutUrl || !URL.canParse(checkoutUrl))) {
+          throw new Error("Card payment is unavailable");
+        }
+        const paymentSettings = await prisma.paymentSetting.findFirst();
+        const paymentEnabled = input.paymentMethod === "STRIPE"
+          ? paymentSettings?.stripeEnabled : paymentSettings?.codEnabled;
+        if (!paymentEnabled) throw new Error("Selected payment method is unavailable");
 
         // 2 Fetch settings for fees
         const settings = await prisma.storeSettings.findFirst() as any;
@@ -268,6 +302,8 @@ export const OrderResolvers = {
             throw new Error(`Product ${inputItem.productId} not found`);
           if (product.status !== "active")
             throw new Error(`${product.name} is no longer available`);
+          if (inputItem.price !== product.price)
+            throw new Error("Product price changed. Refresh your cart and try again.");
 
           // CRITICAL: Use product.price from DB, NOT input.price from frontend
           calculatedSubtotal += product.price * inputItem.quantity;
@@ -283,7 +319,9 @@ export const OrderResolvers = {
 
         // 4. Coupon Logic
         let discountAmount = 0;
+        let freeShipping = false;
         let couponId = null;
+        let couponUsageLimit: number | null = null;
         let promotionId = null;
 
         if (couponCode) {
@@ -351,7 +389,7 @@ export const OrderResolvers = {
 
           if (
             !isPromotion &&
-            coupon.usageLimit &&
+            coupon.usageLimit != null &&
             coupon.usageCount >= coupon.usageLimit
           ) {
             throw new Error("Coupon usage limit reached");
@@ -368,45 +406,53 @@ export const OrderResolvers = {
             }
           } else if (coupon.discountType === "FIXED_AMOUNT") {
             discountAmount = coupon.discountValue;
+          } else if (coupon.discountType === "FREE_SHIPPING") {
+            freeShipping = true;
           }
 
           discountAmount = Math.min(discountAmount, calculatedSubtotal);
 
           if (!isPromotion) {
             couponId = coupon.id;
+            couponUsageLimit = coupon.usageLimit;
           }
         }
 
         // 6. Dynamic Fee Calculation
         let deliveryCost = 0;
         if (input.deliveryType === "EXPRESS") {
-          deliveryCost = Number(settings.expressDeliveryFee || 30);
+          if (!settings.isExpressEnabled) throw new Error("Express delivery is unavailable");
+          deliveryCost = Number(settings.expressDeliveryFee ?? 30);
         } else if (input.deliveryType === "SCHEDULED") {
-          deliveryCost = Number(settings.scheduledDeliveryFee || 10);
+          if (!settings.isScheduledEnabled) throw new Error("Scheduled delivery is unavailable");
+          deliveryCost = Number(settings.scheduledDeliveryFee ?? 10);
         } else {
           // STANDARD: Flat rate or free if over threshold
           const threshold = settings.freeShippingThreshold ? Number(settings.freeShippingThreshold) : null;
           if (threshold !== null && calculatedSubtotal >= threshold) {
             deliveryCost = 0;
           } else {
-            deliveryCost = Number(settings.deliveryFlatRate || 15);
+            deliveryCost = Number(settings.deliveryFlatRate ?? 15);
           }
         }
 
         // Override if coupon gives free shipping
-        const couponResult = couponCode ? await prisma.coupon.findUnique({ where: { code: couponCode.toUpperCase() } }) : null;
-        if (couponResult?.discountType === "FREE_SHIPPING") {
+        if (freeShipping) {
           deliveryCost = 0;
         }
 
-        const codFee = input.paymentMethod === "COD" ? Number(settings.codFee || 10) : 0;
-        const giftCardFee = (input.hasGiftCard && settings.isGiftCardEnabled) ? Number(settings.giftCardFee || 0) : 0;
+        const codFee = input.paymentMethod === "COD" ? Number(settings.codFee ?? 10) : 0;
+        const giftCardFee = (input.hasGiftCard && settings.isGiftCardEnabled) ? Number(settings.giftCardFee ?? 0) : 0;
 
         // VAT calculation (5%)
-        const vatRate = Number(settings.vatRate || 5) / 100;
+        const vatRate = Number(settings.vatRate ?? 5) / 100;
         const vatAmount = Number(((calculatedSubtotal - discountAmount) * vatRate).toFixed(2));
 
         const finalTotal = Number((calculatedSubtotal - discountAmount + deliveryCost + codFee + giftCardFee + vatAmount).toFixed(2));
+        const amount = toAedMinorUnits(finalTotal);
+        if (amount === null || (input.paymentMethod === "STRIPE" && amount < minimumStripeAedMinor)) {
+          throw new Error("Order total is outside the supported payment range.");
+        }
 
 
 
@@ -423,6 +469,8 @@ export const OrderResolvers = {
             const updatedProduct = await tx.product.updateMany({
               where: {
                 id: item.productId,
+                status: "active",
+                price: item.price,
                 quantity: { gte: item.quantity }, // Only update if enough stock exists
               },
               data: {
@@ -432,22 +480,32 @@ export const OrderResolvers = {
 
             if (updatedProduct.count === 0) {
               const p = dbProducts.find((x) => x.id === item.productId);
-              throw new Error(`Insufficient stock for ${p?.name || "product"}`);
+              throw new GraphQLError(`There isn?t enough stock for ${p?.name || "this product"}, or its details changed. Refresh your cart and try again.`, {
+                extensions: { code: "CHECKOUT_ITEM_UNAVAILABLE" },
+              });
             }
           }
 
           // B. Increment Coupon Count
           if (couponId) {
-            await tx.coupon.update({
-              where: { id: couponId },
+            const consumed = await tx.coupon.updateMany({
+              where: {
+                id: couponId,
+                isActive: true,
+                validFrom: { lte: new Date() },
+                validUntil: { gte: new Date() },
+                ...(couponUsageLimit === null ? {} : { usageCount: { lt: couponUsageLimit } }),
+              },
               data: { usageCount: { increment: 1 } },
             });
+            if (consumed.count !== 1) throw new Error("Coupon expired or usage limit reached.");
           }
 
           // C. Create Order
           const createdOrder = await tx.order.create({
             data: {
               ...orderInput,
+              id: orderId,
               user: userId ? { connect: { id: userId } } : undefined,
               totalAmount: finalTotal, // Use our calculated total
               items: {
@@ -459,7 +517,7 @@ export const OrderResolvers = {
                     couponId,
                     discountAmount,
                     orderAmount: finalTotal,
-                    userId: userId!,
+                    userId,
                     email: input.email,
                   },
                 }
@@ -475,12 +533,18 @@ export const OrderResolvers = {
                 deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : null,
               } as any),
             },
-            include: {
-              items: { include: { product: true } },
-              user: true,
-              couponUsage: { include: { coupon: true } },
-            },
+            include: orderRelations,
           });
+
+          if (paymentLifecycleEnabled()) {
+            await tx.inventoryReservation.createMany({
+              data: createdOrder.items.map(item => ({
+                orderItemId: item.id, quantity: item.quantity,
+                expiresAt: new Date(checkoutExpiry(createdOrder.createdAt) * 1000),
+              })),
+            });
+            if (createdOrder.paymentMethod === "COD") await queueOrderEmail(tx, createdOrder.id, "received", context.emailLocale);
+          }
 
           // D. Create Internal Notification
           await tx.notification.create({
@@ -501,45 +565,48 @@ export const OrderResolvers = {
 
         // A. Send Email Invoice (ONLY FOR COD)
         // For Stripe, the Webhook should send the email after payment success.
-        if (orderInput.paymentMethod === "COD") {
-          sendOrderConfirmationEmail(order, { firstName: input.firstName, email: input.email })
-            .catch(e => console.error("Email Error:", e));
+        if (orderInput.paymentMethod === "COD" && !paymentLifecycleEnabled()) {
+          after(async () => {
+            await sendOrderConfirmationEmail(order, { firstName: input.firstName, email: input.email }, context.emailLocale)
+              .catch(() => console.error("Order confirmation could not be sent"));
+          });
         }
 
         // B. Push notifications
-        sendPushToAll({
-          title: "New Order",
-          body: `Order #${order.id} received`,
-          url: `/dashboard/orders/${order.id}`,
-        }).catch((e) => console.error("Push Error:", e));
+        if (!paymentLifecycleEnabled()) {
+          after(async () => {
+            await sendPushToAll({
+              title: "New Order",
+              body: "A new order is available in the dashboard.",
+              url: "/dashboard/orders",
+            }).catch(() => console.error("Order notification could not be sent"));
+          });
+        }
 
-        // C. Clear Redis Cache
-        const cacheKeys = [
-          "allOrders",
-          "allProducts",
-          "orderStats",
-          "featured-products",
-          ...(userId ? [`ordersByUser:${userId}`] : []),
-          ...(Array.isArray((order as any).items)
-            ? (order as any).items.map((i: any) => `product:${i.product.slug}`)
-            : []),
-        ];
-
-        await Promise.all(cacheKeys.map((key) => redis.del(key)));
+        await invalidateProducts();
 
         return order;
       } catch (error) {
-        console.error("Order Creation Error:", error);
+        if (error instanceof GraphQLError || checkoutConflictCode(error)) throw error;
+        if (orderId && error && typeof error === "object" && "code" in error && error.code === "P2002") {
+          const existingOrder = await prisma.order.findUnique({ where: { id: orderId }, include: orderRelations });
+          if (existingOrder) return existingOrder;
+        }
         // Enhance error message for user
         if (error instanceof Error) {
-          if (error.message.includes("Insufficient stock")) return new Error(error.message);
+          if (error.message.endsWith("is unavailable") ||
+            error.message === "Product price changed. Refresh your cart and try again." ||
+            error.message === "Order total is outside the supported payment range." ||
+            error.message === "Coupon expired or usage limit reached.") {
+            throw new GraphQLError(error.message, { extensions: { code: "CHECKOUT_VALIDATION" } });
+          }
           // if (error.message.includes("Payment")) return new Error(error.message);
         }
         throw new Error(
           "An unexpected error occurred while processing your order."
         );
       }
-    },
+    }),
     updateOrderStatus: async (
       _: any,
       args: UpdateOrderStatusArgs,
@@ -553,20 +620,36 @@ export const OrderResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-        const updatedOrder = await prisma.order.update({
-          where: { id: args.id },
-          data: {
-            status: args.status,
-          },
-          include: {
-            user: true,
-            items: { include: { product: true } },
-          },
+        const relations = { user: true, items: { include: { product: true } } } as const;
+        if (args.status === "CANCELLED" && paymentLifecycleEnabled()) {
+          const order = await prisma.order.findUnique({ where: { id: args.id }, include: relations });
+          if (order?.paymentMethod !== "COD" || (order.status !== "PENDING" && order.status !== "PROCESSING")) {
+            throw new Error("Order is not eligible for manual cancellation");
+          }
+          const changed = await releaseDurableOrder(order.id);
+          if (!changed) throw new Error("Order changed during cancellation");
+          return prisma.order.findUniqueOrThrow({ where: { id: args.id }, include: relations });
+        }
+        const filter = fulfillmentFilter(args.status);
+        if (!filter) throw new Error("Unsupported order transition");
+        const update = (client: Pick<typeof prisma, "order">) => client.order.update({
+          where: { ...filter, id: args.id }, data: { status: args.status }, include: relations,
         });
-        await redis.del("orderStats");
+        const updatedOrder = paymentLifecycleEnabled() && args.status === "SHIPPED"
+          ? await prisma.$transaction(async tx => {
+            await lockOrder(tx, args.id);
+            const row = await update(tx);
+            if (row.paymentMethod === "COD") {
+              const consumed = await tx.inventoryReservation.updateMany({
+                where: { orderItem: { orderId: row.id }, releasedAt: null, consumedAt: null }, data: { consumedAt: new Date() },
+              });
+              if (consumed.count !== row.items.length) throw Error("COD reservation mismatch");
+            }
+            return row;
+          })
+          : await update(prisma);
         return updatedOrder;
-      } catch (error) {
-        console.error("Error updating order status:", error);
+      } catch {
         throw new Error("Failed to update order status");
       }
     },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@apollo/client";
@@ -9,23 +9,43 @@ import { toast } from "sonner";
 import { useCartStore } from "../store/cartStore";
 import { CREATE_ORDER } from "../modules/order/operations";
 import { GET_STORE_SETTINGS } from "../modules/system/opration";
+import { csrfFetch } from "../lib/csrf-fetch";
+import { checkoutAttemptStorageKey, checkoutCartSnapshot, stripeCartStorageKey } from "../lib/checkout-browser";
 import {
   checkoutSchema,
   type CheckoutFormData,
   type CheckoutCalculations,
 } from "../types/checkout";
 
+async function checkoutAttemptId(input: string) {
+  const id = crypto.randomUUID();
+  try {
+    if (typeof sessionStorage === "undefined") return id;
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+    const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    const stored = JSON.parse(sessionStorage.getItem(checkoutAttemptStorageKey) ?? "null");
+    if (stored?.fingerprint === fingerprint && typeof stored.id === "string") return stored.id;
+    sessionStorage.setItem(checkoutAttemptStorageKey, JSON.stringify({ fingerprint, id }));
+  } catch {
+    // The in-memory attempt still covers missing responses in this tab.
+  }
+  return id;
+}
+
 // Initialize Stripe
 export function useCheckout(userId?: string) {
   const [currentStep, setCurrentStep] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderId, setOrderId] = useState("");
-  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [clientSecret] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const checkoutAttempt = useRef<{ input: string; id: string } | null>(null);
+  const pendingCardOrder = useRef<{ input: string; id: string } | null>(null);
 
   const { items, getTotalPrice, clearCart, appliedCoupon, couponDiscount } =
     useCartStore();
   const router = useRouter();
-  const [createOrder, { loading, error }] = useMutation(CREATE_ORDER);
+  const [createOrder] = useMutation(CREATE_ORDER);
 
   // Fetch store settings for fee configuration
   const { data: settingsData } = useQuery(GET_STORE_SETTINGS);
@@ -45,22 +65,21 @@ export function useCheckout(userId?: string) {
   const paymentMethod = watch("paymentMethod");
   const hasGiftCard = watch("hasGiftCard");
 
+  const subtotal = getTotalPrice();
   const calculateTotals = useCallback((): CheckoutCalculations => {
-    const subtotal = getTotalPrice();
-
     // Dynamic Delivery Fee
     let deliveryFee = 0;
     if (deliveryType === "EXPRESS") {
-      deliveryFee = Number(settings?.expressDeliveryFee || 30);
+      deliveryFee = Number(settings?.expressDeliveryFee ?? 30);
     } else if (deliveryType === "SCHEDULED") {
-      deliveryFee = Number(settings?.scheduledDeliveryFee || 10);
+      deliveryFee = Number(settings?.scheduledDeliveryFee ?? 10);
     } else {
       // STANDARD
       const threshold = settings?.freeShippingThreshold ? Number(settings.freeShippingThreshold) : null;
       if (threshold !== null && subtotal >= threshold) {
         deliveryFee = 0;
       } else {
-        deliveryFee = Number(settings?.deliveryFlatRate || 15);
+        deliveryFee = Number(settings?.deliveryFlatRate ?? 15);
       }
     }
 
@@ -72,9 +91,9 @@ export function useCheckout(userId?: string) {
     // Gift Card Fee
     const giftCardFee = (hasGiftCard && settings?.isGiftCardEnabled) ? Number(settings.giftCardFee) : 0;
 
-    const vatRate = Number(settings?.vatRate || 5) / 100;
+    const vatRate = Number(settings?.vatRate ?? 5) / 100;
     const tax = Number(((subtotal - couponDiscount) * vatRate).toFixed(2));
-    const codFee = paymentMethod === "COD" ? Number(settings?.codFee || 10) : 0;
+    const codFee = paymentMethod === "COD" ? Number(settings?.codFee ?? 10) : 0;
     const total = Number((subtotal - couponDiscount + deliveryFee + tax + codFee + giftCardFee).toFixed(2));
 
     return {
@@ -91,7 +110,7 @@ export function useCheckout(userId?: string) {
     paymentMethod,
     hasGiftCard,
     settings,
-    getTotalPrice,
+    subtotal,
     appliedCoupon,
     couponDiscount,
   ]);
@@ -99,11 +118,13 @@ export function useCheckout(userId?: string) {
   // useCheckout.ts (handleSubmit অংশ)
   const handleSubmit = useCallback(
     async (data: CheckoutFormData) => {
+      if (submitting.current) return;
       if (items.some((item) => item.product.id.startsWith("preview-"))) {
         toast.error("Development preview items cannot be checked out.");
         return;
       }
 
+      submitting.current = true;
       setIsProcessing(true);
 
       try {
@@ -138,64 +159,64 @@ export function useCheckout(userId?: string) {
           isGuest,
         };
 
-        // 1 Create Order
-        const res = await createOrder({ variables: { input: checkoutData } });
-        const order = (res as any)?.data?.createOrder;
-        if (!order) throw new Error("Failed to create order");
+        // A response from order creation can succeed before Stripe initiation
+        // fails. Retry the same order on this page when the input is unchanged.
+        const input = JSON.stringify(checkoutData);
+        if (checkoutAttempt.current?.input !== input) {
+          checkoutAttempt.current = { input, id: await checkoutAttemptId(input) };
+        }
+        const previous = pendingCardOrder.current;
+        let order: { id: string };
+        if (data.paymentMethod === "STRIPE" && previous?.input === input) {
+          order = { id: previous.id };
+        } else {
+          const res = await createOrder({ variables: {
+            input: { ...checkoutData, checkoutAttemptId: checkoutAttempt.current.id },
+          } });
+          if (!res.data?.createOrder?.id) throw new Error("Failed to create order");
+          order = res.data.createOrder;
+          pendingCardOrder.current = data.paymentMethod === "STRIPE" ? { input, id: order.id } : null;
+        }
         setOrderId(order.id);
+        if (isGuest) {
+          try {
+            sessionStorage.setItem(`checkout-email:${order.id}`, data.email);
+          } catch {
+            // The tracking page remains available when storage is disabled.
+          }
+        }
 
         // 2 COD handling
         if (data.paymentMethod === "COD") {
+          checkoutAttempt.current = null;
+          try { sessionStorage.removeItem(checkoutAttemptStorageKey); } catch {}
           clearCart();
           toast.success("Order Successful");
-          // Always redirect to guest success page since we're using guest checkout by default
-          const successUrl = `/checkout/success?orderId=${order.id
-            }&email=${encodeURIComponent(data.email)}`;
+          const successUrl = `/checkout/success?orderId=${encodeURIComponent(order.id)}`;
           router.push(successUrl);
           return;
         }
 
         // 3️⃣ Stripe handling: create PaymentIntent via backend
-        const piRes = await fetch("/api/payment-intent", {
+        const piRes = await csrfFetch("/api/payment-intent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            amount: Math.round(total * 100),
-            currency: "AED",
             orderId: order.id,
             email: checkoutData.email,
-            items: items.map((item: any) => ({
-              product: { name: item.product.name, image: item.product.image },
-              price: item.product.price,
-              quantity: item.quantity,
-            })),
-            shipping: {
-              name: `${checkoutData.firstName} ${checkoutData.lastName}`,
-              phone: checkoutData.phone,
-              address: {
-                line1: checkoutData.address,
-                city: checkoutData.city,
-                state: checkoutData.emirate,
-                postal_code: checkoutData.postalCode || "",
-                country: "AE",
-              },
-            },
-            deliveryFee: deliveryFee,
-            tax: tax,
-            couponDiscount: couponDiscount,
-            giftCardFee: giftCardFee, // Pass gift card fee to Stripe intent creation if needed
           }),
         });
 
         const { checkoutUrl } = await piRes.json();
-        if (!checkoutUrl) throw new Error("Failed to create Stripe session");
-        clearCart();
-
+        if (!piRes.ok || typeof checkoutUrl !== "string") throw new Error("Failed to create Stripe session");
+        try {
+          sessionStorage.setItem(stripeCartStorageKey, JSON.stringify({ orderId: order.id, cart: checkoutCartSnapshot(items) }));
+        } catch {
+          // Keep the cart if browser storage is unavailable.
+        }
         // 4 Redirect user to Stripe Checkout
         window.location.href = checkoutUrl;
       } catch (error: any) {
-        console.error("Checkout error:", error);
-
         // Handle specific error types
         if (error.message?.includes("Invalid coupon")) {
           toast.error(
@@ -222,10 +243,11 @@ export function useCheckout(userId?: string) {
           toast.error(error.message || "Checkout failed. Please try again.");
         }
       } finally {
+        submitting.current = false;
         setIsProcessing(false);
       }
     },
-    [userId, items, calculateTotals, createOrder, clearCart, router]
+    [userId, items, appliedCoupon, calculateTotals, createOrder, clearCart, router]
   );
 
   const nextStep = useCallback(() => {

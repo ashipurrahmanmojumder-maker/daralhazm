@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useLazyQuery, useMutation } from "@apollo/client";
+import { useLazyQuery } from "@apollo/client";
 import { VALIDATE_COUPON } from "@/src/modules/coupon/operations";
-import type { Coupon, CouponValidationResult } from "@/src/types/coupon";
+import type { CouponValidationResult } from "@/src/types/coupon";
 
 export function useCoupon() {
   const [isValidating, setIsValidating] = useState(false);

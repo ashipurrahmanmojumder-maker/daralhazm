@@ -20,6 +20,8 @@ import {
 export default function AdminToggles() {
   const { data: paymentsData, error, loading } = useQuery(GET_PAYMENT_SETTINGS);
   const payments = paymentsData?.getPaymentSettings;
+  const stripeEnabled = payments?.stripeEnabled ?? false;
+  const codEnabled = payments?.codEnabled ?? false;
 
   const [updatePaymentSettings, { loading: updateLoading }] = useMutation(
     UPDATE_PAYMENT_SETTINGS,
@@ -38,13 +40,10 @@ export default function AdminToggles() {
     key: "stripeEnabled" | "codEnabled",
     value: boolean
   ) {
-    // Optimistic UI update could be added here,
-    // but we rely on the mutation callback for now
     updatePaymentSettings({
       variables: {
-        stripeEnabled:
-          key === "stripeEnabled" ? value : payments?.stripeEnabled,
-        codEnabled: key === "codEnabled" ? value : payments?.codEnabled,
+        stripeEnabled: key === "stripeEnabled" ? value : stripeEnabled,
+        codEnabled: key === "codEnabled" ? value : codEnabled,
       },
     });
   }
@@ -97,7 +96,7 @@ export default function AdminToggles() {
             )}
             <Switch.Root
               className="w-11 h-6 bg-input rounded-full relative shadow-inner focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:bg-primary transition-colors duration-200 cursor-pointer"
-              checked={payments?.stripeEnabled}
+              checked={stripeEnabled}
               onCheckedChange={(val) => updateSetting("stripeEnabled", val)}
               disabled={updateLoading}
             >
@@ -131,7 +130,7 @@ export default function AdminToggles() {
             )}
             <Switch.Root
               className="w-11 h-6 bg-input rounded-full relative shadow-inner focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:bg-primary transition-colors duration-200 cursor-pointer"
-              checked={payments?.codEnabled}
+              checked={codEnabled}
               onCheckedChange={(val) => updateSetting("codEnabled", val)}
               disabled={updateLoading}
             >

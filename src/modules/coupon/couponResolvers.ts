@@ -1,6 +1,5 @@
 import { prisma } from "@/src/lib/db";
 import { isAdmin } from "@/src/lib/isAdmin";
-import { redis } from "@/src/lib/redis";
 import type { CreateCouponInput, UpdateCouponInput } from "@/src/types/coupon";
 
 export const CouponResolvers = {
@@ -13,16 +12,10 @@ export const CouponResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-        const cache = await redis.get("allCoupons");
-        if (cache) {
-          return cache;
-        }
-
         const coupons = await prisma.coupon.findMany({
           orderBy: { createdAt: "desc" },
         });
 
-        await redis.set("allCoupons", JSON.stringify(coupons), { ex: 60 * 5 });
         return coupons;
       } catch (error: any) {
         throw new Error(error.message);
@@ -80,11 +73,6 @@ export const CouponResolvers = {
 
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
-
-        const cache = await redis.get("couponStats");
-        if (cache) {
-          return cache;
-        }
 
         const now = new Date();
         const [
@@ -145,7 +133,6 @@ export const CouponResolvers = {
           })),
         };
 
-        await redis.set("couponStats", JSON.stringify(stats), { ex: 60 * 5 });
         return stats;
       } catch (error: any) {
         throw new Error(error.message);
@@ -354,8 +341,6 @@ export const CouponResolvers = {
         });
 
         // Clear cache
-        await redis.del("allCoupons");
-        await redis.del("couponStats");
 
         return coupon;
       } catch (error: any) {
@@ -384,8 +369,6 @@ export const CouponResolvers = {
         });
 
         // Clear cache
-        await redis.del("allCoupons");
-        await redis.del("couponStats");
 
         return coupon;
       } catch (error: any) {
@@ -410,8 +393,6 @@ export const CouponResolvers = {
         });
 
         // Clear cache
-        await redis.del("allCoupons");
-        await redis.del("couponStats");
 
         return true;
       } catch (error: any) {
@@ -443,8 +424,6 @@ export const CouponResolvers = {
         });
 
         // Clear cache
-        await redis.del("allCoupons");
-        await redis.del("couponStats");
 
         return updatedCoupon;
       } catch (error: any) {

@@ -36,6 +36,7 @@ export const OrderTypeDefs = gql`
   }
 
   input CreateOrderInput {
+    checkoutAttemptId: String!
     userId: String
     isGuest: Boolean
     firstName: String!

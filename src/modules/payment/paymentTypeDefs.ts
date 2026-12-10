@@ -9,7 +9,7 @@ export const PaymentTypeDefs = gql`
   }
 
   type Query {
-    getPaymentSettings: PaymentSetting!
+    getPaymentSettings: PaymentSetting
   }
 
   type Mutation {

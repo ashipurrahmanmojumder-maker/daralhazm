@@ -7,14 +7,12 @@ import { Input } from "../ui/input";
 import { CheckoutStep } from "./CheckoutStep";
 import { CouponInput } from "./CouponInput";
 import type { CheckoutFormData } from "../../types/checkout";
-import { useEffect } from "react";
 
 interface ShippingInformationStepProps {
   form: UseFormReturn<CheckoutFormData>;
   onNext: () => void;
   onBack: () => void;
   subtotal: number;
-  userId: string;
   isGiftCardEnabled?: boolean;
   giftCardFeeAmount?: number;
   deliveryFlatRate?: number;
@@ -38,7 +36,6 @@ export function ShippingInformationStep({
   onNext,
   onBack,
   subtotal,
-  userId,
   isGiftCardEnabled = false,
   giftCardFeeAmount = 0,
   deliveryFlatRate = 15,
@@ -48,48 +45,11 @@ export function ShippingInformationStep({
 }: ShippingInformationStepProps) {
   const {
     register,
-    setValue,
     formState: { errors },
     watch,
   } = form;
   const deliveryType = watch("deliveryType");
-  useEffect(() => {
-    handleCurrentLocation();
-  }, []);
-  const handleCurrentLocation = () => {
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const { latitude, longitude } = pos.coords;
-
-      // OpenStreetMap Reverse Geocode
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`
-      );
-      const data = await res.json();
-      const address = data.address;
-
-      //Extracting individual parts safely
-      const street =
-        address.road ||
-        address.residential ||
-        address.neighbourhood ||
-        data.display_name ||
-        "";
-      const city =
-        address.city ||
-        address.town ||
-        address.village ||
-        address.countsy ||
-        "";
-
-      const emirate = address.state || "";
-
-      const postalCode = address.postcode || "";
-      setValue("emirate", emirate);
-      setValue("address", street);
-      setValue("city", city);
-      setValue("postalCode", postalCode);
-    });
-  };
+  const selectedEmirate = watch("emirate");
 
   return (
     <CheckoutStep>
@@ -118,19 +78,18 @@ export function ShippingInformationStep({
             error={errors.city?.message}
           />
           <div>
-            <label className="block text-sm font-medium text-foreground  mb-2">
+            <label htmlFor="shipping-emirate" className="block text-sm font-medium text-foreground mb-2">
               Emirate
             </label>
 
             <select
+              id="shipping-emirate"
               {...register("emirate")}
-              value={watch("emirate") || ""}
-              onChange={(e) => setValue("emirate", e.target.value)}
               className="w-full px-4 py-3 border border-border  bg-background rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent transition-all duration-300"
             >
-              {watch("emirate") && (
-                <option value={watch("emirate")}>{watch("emirate")}</option>
-              )}
+              <option value="">Select an emirate</option>
+              {selectedEmirate && !emirates.includes(selectedEmirate) && <option value={selectedEmirate}>{selectedEmirate}</option>}
+              {emirates.map(emirate => <option key={emirate} value={emirate}>{emirate}</option>)}
             </select>
 
             {errors.emirate && (

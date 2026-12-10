@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Tag, X, CheckCircle, AlertCircle } from "lucide-react";
+import { Tag, X, CheckCircle } from "lucide-react";
 import { Button } from "../ui/button";
 import { useCoupon } from "../../hooks/useCoupon";
 import { useCartStore } from "../../store/cartStore";

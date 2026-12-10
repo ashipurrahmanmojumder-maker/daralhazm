@@ -57,7 +57,11 @@ interface Order {
   giftCardFee?: number;
 }
 
-export default function SuccessPage({ order, settings }: { order: Order; settings?: any }) {
+export default function SuccessPage({ order, settings, canDownloadInvoice }: {
+  order: Order;
+  settings?: any;
+  canDownloadInvoice: boolean;
+}) {
   // Helper to safely format dates from strings or timestamps
   const formatDate = (dateInput?: string) => {
     if (!dateInput) return "TBA";
@@ -101,14 +105,14 @@ export default function SuccessPage({ order, settings }: { order: Order; setting
             </p>
 
             <div className="flex flex-wrap justify-center gap-3 mt-8 print:hidden">
-              <Button
+              {canDownloadInvoice && <Button
                 onClick={() => handleDownload(order?.id)}
                 variant="luxury"
                 className="gap-2"
               >
                 <Download className="w-4 h-4" />
                 Download Invoice
-              </Button>
+              </Button>}
               <Link href="/track-order">
                 <Button variant="outline" className="bg-background">
                   Track Status

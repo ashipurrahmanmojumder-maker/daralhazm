@@ -29,7 +29,6 @@ export default function CartPage() {
     applyCoupon,
     removeCoupon,
   } = useCartStore();
-  console.log("🚀 ~ CartPage ~ items:", items);
 
   const { validateCouponCode, isValidating } = useCoupon();
   const [removingItems, setRemovingItems] = useState<Set<string>>(new Set());

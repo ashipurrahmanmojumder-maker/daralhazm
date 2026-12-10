@@ -183,7 +183,6 @@ export default function POSPage() {
       });
 
       const newSaleId = saleData?.createSale?.id;
-      console.log("🚀 ~ handleCreateOrder ~ newSaleId:", newSaleId);
 
       if (newSaleId) {
         toast.success("Order processed successfully");

@@ -142,7 +142,6 @@ export default function CheckoutPage() {
                     form={form}
                     onNext={nextStep}
                     onBack={prevStep}
-                    userId={userId || ""}
                     subtotal={calculations.subtotal}
                     isGiftCardEnabled={settings?.isGiftCardEnabled ?? false}
                     giftCardFeeAmount={Number(settings?.giftCardFee ?? 0)}

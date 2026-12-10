@@ -12,7 +12,6 @@ import {
   Phone,
   Mail,
   Edit3,
-  Save,
   X,
   CheckCircle,
   AlertCircle,
@@ -23,7 +22,7 @@ import {
   Gift,
 } from "lucide-react";
 import { gql, useQuery, useMutation } from "@apollo/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
@@ -31,6 +30,8 @@ import { toast } from "sonner";
 import { formatTimestamp, handleDownload } from "@/src/lib/utils";
 import { GET_ORDER_BY_ID } from "@/src/modules/order/operations";
 import Button from "@/src/components/ui/button";
+import { csrfFetch } from "@/src/lib/csrf-fetch";
+import { toAedMinorUnits } from "@/src/lib/checkout-money";
 
 // --- GraphQL Mutation ---
 const UPDATE_ORDER_STATUS = gql`
@@ -87,6 +88,11 @@ interface Order {
   giftSender?: string;
   giftMessage?: string;
 }
+
+type LifecycleRecord = {
+  paymentAttempts: { id: string; state: string; refunds: { id: string; state: string; amountMinor: number }[] }[];
+  codCollections: { id: string; state: string; amountMinor: number; courierReference: string | null }[];
+};
 
 // --- Helper Components ---
 
@@ -163,6 +169,13 @@ export default function OrderDetails() {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [newStatus, setNewStatus] = useState("");
+  const [collected, setCollected] = useState("");
+  const [courierReference, setCourierReference] = useState("");
+  const [refundAmount, setRefundAmount] = useState("");
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [reconciling, setReconciling] = useState(false);
+  const [refundResult, setRefundResult] = useState("");
+  const [lifecycle, setLifecycle] = useState<LifecycleRecord | null>(null);
 
   const { data, loading, error, refetch } = useQuery(GET_ORDER_BY_ID, {
     variables: { id: params.id },
@@ -183,6 +196,60 @@ export default function OrderDetails() {
   );
 
   const order: Order = data?.orderById;
+  const nextStatuses = order?.paymentMethod === "COD" && order.paymentStatus === "PENDING"
+    ? ({ PENDING: ["PROCESSING", "CANCELLED"], PROCESSING: ["SHIPPED", "CANCELLED"], SHIPPED: ["DELIVERED"] } as Record<string, string[]>)[order.status] ?? []
+    : order?.paymentMethod === "STRIPE" && order.paymentStatus === "PAID"
+      ? ({ PROCESSING: ["SHIPPED"], SHIPPED: ["DELIVERED"] } as Record<string, string[]>)[order.status] ?? []
+      : [];
+
+  const reconcile = async (action: "inspect" | "reconcile-expiry" | "cancel-stripe" | "reconcile-refund" | "request-refund" | "record-cod") => {
+    if (reconciling) return;
+    const collectedMinor = collected.trim() ? toAedMinorUnits(Number(collected)) : null;
+    if (action === "record-cod" && collectedMinor === null) {
+      toast.error("Enter the exact AED amount collected");
+      return;
+    }
+    const amountMinor = refundAmount.trim() ? toAedMinorUnits(Number(refundAmount)) : null;
+    if (action === "request-refund" && !amountMinor) {
+      toast.error("Enter a positive AED refund amount");
+      return;
+    }
+    if (action === "request-refund" && !window.confirm(`Queue an AED ${(amountMinor! / 100).toFixed(2)} sandbox refund?`)) return;
+    if (action === "cancel-stripe" && !window.confirm("Cancel the unpaid sandbox checkout?")) return;
+    const fingerprint = JSON.stringify([action, order.id, collectedMinor, amountMinor, courierReference]);
+    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() };
+    setReconciling(true);
+    try {
+      const response = await csrfFetch("/api/admin/order-lifecycle", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, orderId: order.id, collectedMinor, amountMinor, confirmed: true,
+          requestKey: attempt.current.key, courierReference }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (action === "inspect") {
+        setLifecycle(result);
+        return;
+      }
+      setLifecycle(null);
+      if (action === "reconcile-refund") {
+        setRefundResult(`${result.state === "full" ? "Fully refunded" : result.state === "partial" ? "Partially refunded" : "No successful refunds"} · AED ${(result.refundedMinor / 100).toFixed(2)}`);
+      } else if (action === "request-refund") {
+        toast.success("Refund request recorded");
+        setRefundAmount("");
+      } else if (result.state === "DISCREPANCY") {
+        toast.error("Cash collection discrepancy recorded. Payment remains pending.");
+      } else {
+        toast.success("Order reconciled");
+      }
+      attempt.current = null;
+      await refetch();
+    } catch (failure) {
+      toast.error(failure instanceof Error ? failure.message : "Order reconciliation failed");
+    } finally {
+      setReconciling(false);
+    }
+  };
 
   const handleStatusUpdate = async () => {
     if (!newStatus) return;
@@ -293,13 +360,7 @@ export default function OrderDetails() {
                           <Select.Portal>
                             <Select.Content className="overflow-hidden bg-card border border-border rounded-lg shadow-lg z-[60]">
                               <Select.Viewport className="p-1">
-                                {[
-                                  "PENDING",
-                                  "PROCESSING",
-                                  "SHIPPED",
-                                  "DELIVERED",
-                                  "CANCELLED",
-                                ].map((status) => (
+                                {nextStatuses.map((status) => (
                                   <Select.Item
                                     key={status}
                                     value={status}
@@ -563,6 +624,70 @@ export default function OrderDetails() {
                   <span className="text-sm text-muted-foreground">Status</span>
                   <StatusBadge status={order.paymentStatus} type="payment" />
                 </div>
+
+                {process.env.NODE_ENV === "development" && order.paymentMethod === "STRIPE" && (
+                  <div className="space-y-2">
+                    {order.status === "PENDING" && order.paymentStatus === "PENDING" && (
+                      <>
+                        <Button variant="outline" disabled={reconciling} onClick={() => reconcile("reconcile-expiry")}>
+                          Reconcile expired checkout
+                        </Button>
+                        <Button variant="outline" disabled={reconciling} onClick={() => reconcile("cancel-stripe")}>
+                          Cancel sandbox checkout
+                        </Button>
+                      </>
+                    )}
+                    {order.paymentStatus === "PAID" && (
+                      <>
+                        <label className="block text-sm" htmlFor="refund-amount">Sandbox refund amount (AED)</label>
+                        <input id="refund-amount" inputMode="decimal" className="w-full rounded border bg-background p-2"
+                          value={refundAmount} onChange={event => setRefundAmount(event.target.value)} />
+                        <Button variant="outline" disabled={reconciling || !refundAmount.trim()} onClick={() => reconcile("request-refund")}>
+                          Queue sandbox refund
+                        </Button>
+                      </>
+                    )}
+                    {(order.paymentStatus === "PAID" || order.paymentStatus === "REFUNDED") && (
+                      <Button variant="outline" disabled={reconciling} onClick={() => reconcile("reconcile-refund")}>
+                        Reconcile Stripe refunds
+                      </Button>
+                    )}
+                    {refundResult && <p role="status" className="text-sm">{refundResult}</p>}
+                  </div>
+                )}
+                {process.env.NODE_ENV === "development" && order.paymentMethod === "COD" &&
+                  order.status === "DELIVERED" && order.paymentStatus === "PENDING" && (
+                    <div className="space-y-2">
+                      <label className="block text-sm" htmlFor="cod-collected">Cash collected (AED)</label>
+                      <input id="cod-collected" inputMode="decimal" className="w-full rounded border bg-background p-2"
+                        value={collected} onChange={event => setCollected(event.target.value)} />
+                      <label className="block text-sm" htmlFor="cod-courier-reference">Courier reference (optional)</label>
+                      <input id="cod-courier-reference" className="w-full rounded border bg-background p-2"
+                        maxLength={120} value={courierReference} onChange={event => setCourierReference(event.target.value)} />
+                      <Button variant="outline" disabled={reconciling || !collected.trim()} onClick={() => reconcile("record-cod")}>
+                        Record cash collection
+                      </Button>
+                    </div>
+                  )}
+                {process.env.NODE_ENV === "development" && (
+                  <div className="space-y-2">
+                    <Button variant="outline" disabled={reconciling} onClick={() => reconcile("inspect")}>Load payment history</Button>
+                    {lifecycle && (
+                      <ul className="space-y-2 text-sm" aria-label="Payment and collection history">
+                        {!lifecycle.paymentAttempts.length && !lifecycle.codCollections.length && <li>No lifecycle records for this order.</li>}
+                        {lifecycle.paymentAttempts.map(record => (
+                          <li key={record.id}>
+                            Checkout: {record.state}
+                            <ul className="pl-4">
+                              {record.refunds.map(refund => <li key={refund.id}>Refund: AED {(refund.amountMinor / 100).toFixed(2)} · {refund.state}</li>)}
+                            </ul>
+                          </li>
+                        ))}
+                        {lifecycle.codCollections.map(record => <li key={record.id}>Cash: AED {(record.amountMinor / 100).toFixed(2)} · {record.state}{record.courierReference ? ` · ${record.courierReference}` : ""}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                )}
 
                 <div className="border-t border-border pt-4">
                   <div className="flex items-center gap-3">

@@ -1,13 +1,11 @@
 "use client";
 
-import { CreditCard, Banknote, Wallet, Shield, Lock } from "lucide-react";
+import { CreditCard, Banknote, Wallet, Shield } from "lucide-react";
 import { UseFormReturn } from "react-hook-form";
 import { Button } from "../ui/button";
 import { CheckoutStep } from "./CheckoutStep";
 import { formatPrice } from "../../lib/utils";
 import type { CheckoutFormData } from "../../types/checkout";
-import { useRouter } from "next/navigation";
-import { loadStripe } from "@stripe/stripe-js";
 import { useQuery } from "@apollo/client";
 import { GET_PAYMENT_SETTINGS } from "@/src/modules/payment/operation";
 
@@ -44,7 +42,7 @@ export function PaymentStep({
     {
       id: "COD",
       name: "Cash on Delivery",
-      description: "Pay when your flowers arrive",
+      description: "Pay when your order arrives",
       icon: Banknote,
       fee: codFee,
       popular: false,
@@ -53,9 +51,7 @@ export function PaymentStep({
 
   const { register, watch, setValue } = form;
   const paymentMethod = watch("paymentMethod");
-  const router = useRouter();
   const { data, loading, error } = useQuery(GET_PAYMENT_SETTINGS);
-  console.log("🚀 ~ PaymentStep ~ data:", data);
 
   if (loading) return <p>Loading payment settings...</p>;
   if (error) return <p>Failed to load payment settings</p>;
@@ -83,7 +79,7 @@ export function PaymentStep({
             Choose Payment Method
           </label>
           <div className="space-y-3 relative">
-            {payments ? (
+            {availablePaymentMethods.length ? (
               availablePaymentMethods.map((method) => (
                 <label
                   key={method.id}
@@ -138,7 +134,7 @@ export function PaymentStep({
               <span className="font-medium text-foreground">Cash on Delivery</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Pay with cash when your flowers are delivered. A service fee of
+              Pay with cash when your order is delivered. A service fee of
               AED {codFee} applies. Please have the exact amount ready for our
               delivery partner.
             </p>
@@ -183,28 +179,16 @@ export function PaymentStep({
           Back to Shipping
         </Button>
 
-        {paymentMethod === "STRIPE" ? (
-          <Button
-            type="button"
-            variant="luxury"
-            size="lg"
-            onClick={onSubmit}
-            className="min-w-[200px] order-1 sm:order-2"
-          >
-            Complete Order • {formatPrice(total)}
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="luxury"
-            size="lg"
-            onClick={onSubmit}
-            disabled={isProcessing}
-            className="min-w-[200px] order-1 sm:order-2"
-          >
-            Complete Order • {formatPrice(total)}
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="luxury"
+          size="lg"
+          onClick={onSubmit}
+          disabled={isProcessing || !availablePaymentMethods.some((method) => method.id === paymentMethod)}
+          className="min-w-[200px] order-1 sm:order-2"
+        >
+          Complete Order • {formatPrice(total)}
+        </Button>
       </div>
     </CheckoutStep>
   );

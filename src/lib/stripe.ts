@@ -1,11 +1,15 @@
+import "server-only";
 import Stripe from "stripe";
-import { STRIPE_CONFIG } from "./stripe-config";
 
-if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error("Missing STRIPE_SECRET_KEY in environment variables");
+export function getStripeWebhookSecret() {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  return secret && /^whsec_[a-zA-Z0-9]{16,}$/.test(secret) &&
+    !/placeholder|example|changeme/i.test(secret) ? secret : null;
 }
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: STRIPE_CONFIG.API_VERSION,
-  typescript: true,
-});
+export function getStripe() {
+  const key = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!key || !/^[sr]k_test_[a-zA-Z0-9]{16,}$/.test(key) ||
+    /placeholder|example|changeme/i.test(key)) return null;
+  return new Stripe(key, { apiVersion: "2025-07-30.basil", typescript: true, maxNetworkRetries: 1 });
+}

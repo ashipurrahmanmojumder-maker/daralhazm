@@ -70,7 +70,6 @@ export default function CartItem({
               <div className="flex flex-wrap gap-2 mt-2">
                 {Object.entries(item.product.selectedVariants).map(
                   ([name, value]) => {
-                    console.log("🚀 ~ CartItem ~ name:", name);
                     return (
                       <div
                         key={name}

@@ -1,138 +1,76 @@
-// app/api/webhooks/stripe/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { prisma } from "@/src/lib/db";
+import { getStripe, getStripeWebhookSecret } from "@/src/lib/stripe";
+import { sendOrderConfirmationEmail } from "@/src/lib/email";
+import { minimumStripeAedMinor, toAedMinorUnits } from "@/src/lib/checkout-money";
+import { paymentLifecycleEnabled } from "@/src/lib/order-lifecycle";
+import { enqueuePaymentEvent } from "@/src/lib/payment-jobs";
 
-export const config = {
-  runtime: "nodejs",
-};
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-07-30.basil",
-});
+export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const stripe = getStripe();
+  const secret = getStripeWebhookSecret();
   const signature = req.headers.get("stripe-signature");
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!signature || !webhookSecret) {
-    console.error("Missing Stripe signature or webhook secret");
-    return NextResponse.json(
-      { error: "Missing signature or webhook secret" },
-      { status: 400 }
-    );
+  if (!stripe || !secret) {
+    return NextResponse.json({ error: "Webhook unavailable" }, { status: 503 });
   }
-
-  // Read request body as string
-  let body: string;
-  try {
-    body = await req.text();
-  } catch (err) {
-    console.error("Failed to read request body:", err);
-    return NextResponse.json(
-      { error: "Invalid request body" },
-      { status: 400 }
-    );
-  }
+  if (!signature) return NextResponse.json({ error: "Missing signature" }, { status: 400 });
 
   let event: Stripe.Event;
-
   try {
-    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
-  } catch (err: any) {
-    console.error("Stripe webhook signature verification failed:", err.message);
+    event = stripe.webhooks.constructEvent(await req.text(), signature, secret);
+  } catch {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+  }
+  if (event.livemode !== false) {
+    return NextResponse.json({ error: "Unexpected payment mode" }, { status: 400 });
+  }
+
+  if (paymentLifecycleEnabled()) {
+    try {
+      await enqueuePaymentEvent(stripe, event);
+      return NextResponse.json({ received: true });
+    } catch {
+      return NextResponse.json({ error: "Webhook reconciliation failed" }, { status: 500 });
+    }
+  }
+  if (event.type !== "payment_intent.succeeded") return NextResponse.json({ received: true });
+
+  const intent = event.data.object;
+  if (!intent.metadata.orderId || intent.currency !== "aed" || intent.status !== "succeeded") {
+    return NextResponse.json({ received: true });
   }
 
   try {
-    switch (event.type) {
-      case "payment_intent.succeeded": {
-        const paymentIntent = event.data.object as Stripe.PaymentIntent & {
-          charges?: Stripe.ApiList<Stripe.Charge>;
-        };
-
-        const orderId = paymentIntent.metadata?.orderId;
-
-        if (!orderId) {
-          console.error("Order ID missing in payment_intent.succeeded event");
-          console.log("PaymentIntent metadata:", paymentIntent.metadata);
-          break;
-        }
-
-        let last4: string | null = null;
-
-        const charge = paymentIntent.charges?.data?.[0];
-        if (charge?.payment_method_details?.type === "card") {
-          last4 = charge.payment_method_details.card?.last4 || null;
-        }
-
-        try {
-          const updatedOrder = await prisma.order.update({
-            where: { id: orderId },
-            data: {
-              paymentStatus: "PAID",
-              paymentMethod: "STRIPE",
-              stripePaymentId: paymentIntent.id,
-              cardLast4: last4 || null,
-              status: "PROCESSING",
-            },
-            include: {
-              items: { include: { product: true } }, // Include items for email
-              user: true, 
-            }
-          });
-          console.log(`Order ${orderId} marked as PAID`);
-          
-          // Send Email
-          const { sendOrderConfirmationEmail } = await import("@/src/lib/email");
-          await sendOrderConfirmationEmail(updatedOrder, { 
-             firstName: updatedOrder.firstName, 
-             email: updatedOrder.email 
-          });
-
-        } catch (err) {
-          console.error(`Failed to update order ${orderId}:`, err);
-        }
-        break;
-      }
-
-      case "payment_intent.payment_failed": {
-        const paymentIntent = event.data.object as Stripe.PaymentIntent;
-        const orderId = paymentIntent.metadata?.orderId;
-
-        if (!orderId) {
-          console.error(
-            "Order ID missing in payment_intent.payment_failed event"
-          );
-          break;
-        }
-
-        try {
-          await prisma.order.update({
-            where: { id: orderId },
-            data: {
-              paymentStatus: "FAILED",
-              stripePaymentId: paymentIntent.id,
-              status: "CANCELLED",
-            },
-          });
-          console.log(`Order ${orderId} marked as FAILED`);
-        } catch (err) {
-          console.error(`Failed to update order ${orderId}:`, err);
-        }
-        break;
-      }
-
-      default:
-        console.warn(`Unhandled Stripe event type: ${event.type}`);
+    const order = await prisma.order.findUnique({
+      where: { id: intent.metadata.orderId },
+      include: { items: { include: { product: true } } },
+    });
+    if (!order) return NextResponse.json({ received: true });
+    const amount = toAedMinorUnits(order.totalAmount);
+    if (amount === null || amount < minimumStripeAedMinor || intent.amount_received !== amount || intent.amount !== amount) {
+      return NextResponse.json({ received: true });
     }
 
-    return NextResponse.json({ received: true }, { status: 200 });
-  } catch (error: any) {
-    console.error("Webhook handler error:", error.message || error);
-    return NextResponse.json(
-      { error: "Webhook processing failed" },
-      { status: 500 }
-    );
+    const result = await prisma.order.updateMany({
+      where: {
+        id: order.id,
+        totalAmount: order.totalAmount,
+        paymentMethod: "STRIPE",
+        paymentStatus: "PENDING",
+        status: "PENDING",
+      },
+      data: { paymentStatus: "PAID", status: "PROCESSING", stripePaymentId: intent.id },
+    });
+    if (result.count === 1 && !paymentLifecycleEnabled()) {
+      await sendOrderConfirmationEmail(order, { firstName: order.firstName, email: order.email })
+        .catch(() => console.error("Paid order confirmation could not be sent"));
+    }
+
+    return NextResponse.json({ received: true });
+  } catch {
+    return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
   }
 }

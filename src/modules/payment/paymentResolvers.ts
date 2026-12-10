@@ -1,6 +1,5 @@
 import { prisma } from "@/src/lib/db";
 import { validateAdmin } from "@/src/lib/isAdmin";
-import { redis } from "@/src/lib/redis";
 
 export const paymentResolvers = {
   Query: {
@@ -10,14 +9,8 @@ export const paymentResolvers = {
       _context: { userId: string }
     ) => {
       try {
-        const cache = await redis.get("paymentSettings");
-        if (cache) {
-          return cache;
-        }
-        const paymentSettings = await prisma.paymentSetting.findFirst();
-        await redis.set("paymentSettings", JSON.stringify(paymentSettings));
-        return paymentSettings;
-      } catch (error) {
+        return await prisma.paymentSetting.findFirst();
+      } catch {
         throw new Error("Failed to fetch payment settings");
       }
     },
@@ -38,7 +31,6 @@ export const paymentResolvers = {
               codEnabled: args.codEnabled,
             },
           });
-          await redis.del("paymentSettings");
         } else {
           paymentSettings = await prisma.paymentSetting.update({
             where: { id: paymentSettings.id },
@@ -48,11 +40,9 @@ export const paymentResolvers = {
             },
           });
         }
-        // Update cache
-        await redis.del("paymentSettings");
 
         return paymentSettings;
-      } catch (error) {
+      } catch {
         throw new Error("Failed to update payment settings");
       }
     },
