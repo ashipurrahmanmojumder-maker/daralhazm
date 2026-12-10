@@ -1,7 +1,6 @@
 generator client {
   provider        = "prisma-client-js"
   binaryTargets   = ["native", "linux-musl", "linux-musl-openssl-3.0.x"]
-  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
@@ -18,6 +17,11 @@ model Category {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   subcategories SubCategory[]
+
+  mediaAssetId String?
+  mediaAsset MediaAsset? @relation("CategoryMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([mediaAssetId])
 }
 
 model SubCategory {
@@ -54,6 +58,11 @@ model HomePageContent {
   updatedAt          DateTime @updatedAt
 
   @@index([id])
+
+  giftSetMediaAssetId String?
+  giftSetMediaAsset MediaAsset? @relation("GiftSetMedia", fields: [giftSetMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([giftSetMediaAssetId])
 }
 
 model Collection {
@@ -62,6 +71,11 @@ model Collection {
   collectionDesc  String
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  mediaAssetId String?
+  mediaAsset MediaAsset? @relation("CollectionMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([mediaAssetId])
 }
 
 model AboutPageContent {
@@ -78,6 +92,14 @@ model AboutPageContent {
   team       Json
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  heroMediaAssetId String?
+  heroMediaAsset MediaAsset? @relation("AboutHeroMedia", fields: [heroMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  storyMediaAssetId String?
+  storyMediaAsset MediaAsset? @relation("BrandStoryMedia", fields: [storyMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([heroMediaAssetId])
+  @@index([storyMediaAssetId])
 }
 
 model ContactPageContent {
@@ -89,6 +111,11 @@ model ContactPageContent {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   mapEmbedUrl String?  @default("")
+
+  heroMediaAssetId String?
+  heroMediaAsset MediaAsset? @relation("ContactHeroMedia", fields: [heroMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([heroMediaAssetId])
 }
 
 model FooterContent {
@@ -166,6 +193,14 @@ model HeroSlide {
   buttons     Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  desktopMediaAssetId String?
+  desktopMediaAsset MediaAsset? @relation("DesktopHeroMedia", fields: [desktopMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mobileMediaAssetId String?
+  mobileMediaAsset MediaAsset? @relation("MobileHeroMedia", fields: [mobileMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([desktopMediaAssetId])
+  @@index([mobileMediaAssetId])
 }
 
 model Invoice {
@@ -281,6 +316,9 @@ model Order {
   invoice             Invoice?
   user                User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   items               OrderItem[]
+  paymentAttempts PaymentAttempt[]
+  codCollections CodCollection[]
+  emailOutbox EmailOutbox[]
 }
 
 model OrderItem {
@@ -296,6 +334,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+  inventoryReservation InventoryReservation?
 }
 
 model PaymentSetting {
@@ -353,6 +392,11 @@ model Product {
   @@index([price])
   @@index([id])
   @@index([slug])
+
+  featuredGalleryImageId String?
+  featuredGalleryImage CloudinaryImage? @relation("FeaturedGalleryImage", fields: [id, featuredGalleryImageId], references: [productId, id], onDelete: NoAction, onUpdate: NoAction, map: "Product_featuredGalleryImage_fkey")
+
+  @@index([featuredGalleryImageId])
 }
 
 model VariantOption {
@@ -379,6 +423,17 @@ model CloudinaryImage {
   publicId  String
   productId String?
   product   Product? @relation(fields: [productId], references: [id])
+
+  position Int?
+  altEn String? @db.VarChar(300)
+  altAr String? @db.VarChar(300)
+  mediaAssetId String?
+  mediaAsset MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  featuredBy Product[] @relation("FeaturedGalleryImage")
+
+  @@unique([productId, position])
+  @@unique([productId, id])
+  @@index([mediaAssetId])
 }
 
 model Review {
@@ -411,6 +466,11 @@ model Promotion {
   products      String[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+
+  mediaAssetId String?
+  mediaAsset MediaAsset? @relation("PromotionMedia", fields: [mediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([mediaAssetId])
 }
 
 model Sales {
@@ -470,6 +530,11 @@ model StoreSettings {
   cookiePolicy          String?        @db.Text
   termsConditions       String?        @db.Text
   shippingPolicy        String?        @db.Text
+
+  logoMediaAssetId String?
+  logoMediaAsset MediaAsset? @relation("BrandLogoMedia", fields: [logoMediaAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([logoMediaAssetId])
 }
 
 model ThemeSetting {
@@ -499,6 +564,8 @@ model User {
   PasswordResetToken     PasswordResetToken[]
   Review                 Review[]
   sessions               Session[]
+
+  mediaUploads MediaAsset[]
 }
 
 model Session {
@@ -654,4 +721,194 @@ enum Role {
   USER
   ADMIN
   GUEST
+}
+
+enum MediaAssetStatus {
+  ACTIVE
+  RETIRED
+  DELETED
+}
+
+model MediaAsset {
+  id String @id @default(uuid())
+  cloudName String
+  providerAssetId String
+  publicId String
+  version BigInt
+  secureUrl String
+  format String
+  width Int
+  height Int
+  bytes Int
+  sha256 String
+  altEn String? @db.VarChar(300)
+  altAr String? @db.VarChar(300)
+  status MediaAssetStatus @default(ACTIVE)
+  uploadedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  galleryImages CloudinaryImage[]
+  desktopHeroMedia HeroSlide[] @relation("DesktopHeroMedia")
+  mobileHeroMedia HeroSlide[] @relation("MobileHeroMedia")
+  categoryMedia Category[] @relation("CategoryMedia")
+  collectionMedia Collection[] @relation("CollectionMedia")
+  promotionMedia Promotion[] @relation("PromotionMedia")
+  giftSetMedia HomePageContent[] @relation("GiftSetMedia")
+  aboutHeroMedia AboutPageContent[] @relation("AboutHeroMedia")
+  brandStoryMedia AboutPageContent[] @relation("BrandStoryMedia")
+  contactHeroMedia ContactPageContent[] @relation("ContactHeroMedia")
+  brandLogoMedia StoreSettings[] @relation("BrandLogoMedia")
+
+  @@unique([cloudName, providerAssetId])
+  @@unique([cloudName, publicId])
+  @@index([cloudName, sha256])
+  @@index([uploadedById])
+}
+
+model PaymentAttempt {
+  id                  String   @id @default(uuid())
+  orderId             String
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  providerAccount     String
+  sandbox             Boolean
+  generation          Int
+  idempotencyKey      String
+  checkoutSessionId   String?
+  paymentIntentId     String?
+  expectedMinor       Int
+  currency            String   @default("AED") @db.Char(3)
+  state               PaymentAttemptState @default(CREATING)
+  expiresAt           DateTime @db.Timestamptz(3)
+  nextReconcileAt     DateTime @db.Timestamptz(3)
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(3)
+  events              PaymentEvent[]
+  refunds             PaymentRefund[]
+
+  @@unique([orderId, generation])
+  @@unique([providerAccount, sandbox, idempotencyKey])
+  @@unique([providerAccount, sandbox, checkoutSessionId])
+  @@unique([providerAccount, sandbox, paymentIntentId])
+  @@index([state, nextReconcileAt])
+}
+
+model InventoryReservation {
+  orderItemId String @id
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  quantity    Int
+  expiresAt   DateTime @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  releasedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model PaymentEvent {
+  id              String @id @default(uuid())
+  attemptId       String?
+  attempt         PaymentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  providerAccount String
+  sandbox         Boolean
+  providerEventId String
+  eventType       String
+  objectId        String
+  state           ReconciliationJobState @default(PENDING)
+  attempts        Int @default(0)
+  nextAttemptAt   DateTime @default(now()) @db.Timestamptz(3)
+  leaseUntil      DateTime? @db.Timestamptz(3)
+  leaseToken      String?
+  processedAt     DateTime? @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([providerAccount, sandbox, providerEventId])
+  @@index([state, nextAttemptAt])
+  @@index([attemptId])
+}
+
+model PaymentRefund {
+  id               String @id @default(uuid())
+  attemptId        String
+  attempt          PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  requestKey       String @unique
+  providerRefundId String? @unique
+  amountMinor      Int
+  state            PaymentRefundState @default(REQUESTED)
+  operatorId       String?
+  reasonCode       String
+  nextReconcileAt  DateTime @default(now()) @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([attemptId, state])
+  @@index([state, nextReconcileAt])
+}
+
+model CodCollection {
+  id                String @id @default(uuid())
+  orderId           String
+  order             Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  requestKey        String @unique
+  amountMinor       Int
+  state             CodCollectionState
+  operatorId        String
+  courierReference  String?
+  collectedAt       DateTime @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([orderId, createdAt])
+}
+
+model EmailOutbox {
+  id                String @id @default(uuid())
+  orderId           String
+  order             Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  logicalEventKey   String @unique
+  eventType         String
+  locale            String @db.VarChar(5)
+  templateVersion   Int
+  encryptedSnapshot Bytes?
+  state             ReconciliationJobState @default(PENDING)
+  attempts          Int @default(0)
+  nextAttemptAt     DateTime @default(now()) @db.Timestamptz(3)
+  leaseUntil        DateTime? @db.Timestamptz(3)
+  leaseToken        String?
+  providerMessageId String? @unique
+  acceptedAt        DateTime? @db.Timestamptz(3)
+  lastErrorCode     String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([state, nextAttemptAt])
+  @@index([orderId])
+}
+
+enum PaymentAttemptState {
+  CREATING
+  OPEN
+  UNCERTAIN
+  PAID
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentRefundState {
+  REQUESTED
+  UNCERTAIN
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum CodCollectionState {
+  VERIFIED
+  DISCREPANCY
+}
+
+enum ReconciliationJobState {
+  PENDING
+  RUNNING
+  COMPLETED
+  DEAD
 }

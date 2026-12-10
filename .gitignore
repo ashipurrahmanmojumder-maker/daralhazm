@@ -41,6 +41,15 @@ next-env.d.ts
 *.temp
 *.bak
 
+# private captures, credentials and database exports
+*.har
+*.dump
+*.pgdump
+*.pem
+*.key
+*.p12
+*.pfx
+/.private/
 # private invoice exports
 /invoice*.pdf
 **/*invoice*.pdf

@@ -1,0 +1,2 @@
+# Applied migration checksums depend on exact bytes.
+prisma/migrations/**/migration.sql -text

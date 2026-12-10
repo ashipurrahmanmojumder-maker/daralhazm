@@ -1,5 +1,8 @@
+import { fileURLToPath } from "node:url";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   webpack: (config) => {
     // This suppresses the "canvas" import error which is a dependency of react-pdf
     config.resolve.alias.canvas = false;
@@ -19,7 +22,7 @@ const nextConfig = {
       {
         protocol: "https",
         hostname: "res.cloudinary.com",
-        pathname: "/**",
+        pathname: "/*/image/upload/**",
       },
     ],
     formats: ["image/avif", "image/webp"], //  AVIF first for best compression
