@@ -1,4 +1,5 @@
 import { formatPrice } from "@/src/lib/utils";
+import { renderableRichText } from "@/src/lib/rich-text";
 import { Product, Review } from "@/src/types";
 import { motion } from "framer-motion";
 import {
@@ -163,7 +164,7 @@ export default function ProductInfo({
 
         <div
           className="text-muted-foreground text-base leading-relaxed max-w-xl"
-          dangerouslySetInnerHTML={{ __html: product.shortDescription || "" }}
+          dangerouslySetInnerHTML={{ __html: renderableRichText(product.shortDescription || "") }}
         />
       </div>
 

@@ -18,7 +18,6 @@ import {
   Download,
   Upload,
   Trash2,
-  Copy,
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
@@ -34,7 +33,7 @@ import { useCategories } from "@/src/hooks/useCategories";
 // --- GraphQL ---
 const GET_PRODUCTS = gql`
   query GetProducts {
-    products {
+    products: adminProducts {
       id
       name
       slug
@@ -448,7 +447,7 @@ export default function ProductsPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1">
                         <Link
-                          href={`/products/${product.slug}`}
+                          href={`/dashboard/products/preview/${encodeURIComponent(product.slug)}`}
                           target="_blank"
                         >
                           <Button

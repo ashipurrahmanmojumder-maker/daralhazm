@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import { redis } from "@/src/lib/redis";
+import { catalogKeys, invalidateCatalog, readCatalog } from "@/src/lib/catalog-cache";
 import { HomeContentFormData } from "./managmentTypeDefs";
 import { validateAdmin } from "@/src/lib/isAdmin";
 
@@ -89,22 +90,11 @@ export const ManagementResolvers = {
     },
     getCollectionContent: async () => {
       try {
-        const cache = await redis.get("collection_content");
-        if (cache) {
-          return cache;
-        }
-        const content = await prisma.collection.findFirst();
-        console.log("🚀 ~ content:", content);
-        if (!content)
-          return {
-            id: "null", // or a placeholder if your type requires it
+        return await readCatalog(catalogKeys.collection, 120, async () =>
+          await prisma.collection.findFirst() ?? {
             collectionTitle: "No content",
             collectionDesc: "No content",
-          };
-        await redis.set("collection_content", JSON.stringify(content), {
-          ex: 60 * 60,
-        }); // 1 hour
-        return content;
+          });
       } catch (error: any) {
         throw new Error(error.message || "Failed to fetch collection content");
       }
@@ -186,7 +176,7 @@ export const ManagementResolvers = {
           update: { ...fields },
           create: { id: "COLLECTION", ...fields },
         });
-        await redis.del("collection_content");
+        await invalidateCatalog(catalogKeys.collection);
         return data;
       } catch (error) {
         throw new Error(error instanceof Error ? error.message : "Failed to update collection content");

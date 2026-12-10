@@ -1,6 +1,7 @@
 import { Product } from "@/src/types";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
+import { productImageAlt } from "@/src/lib/product-media";
 
 interface ImageModalProps {
   product: Product;
@@ -33,8 +34,9 @@ export default function ImageModal({
             onClick={(e) => e.stopPropagation()}
           >
             <Image
-              src={product.images[selectedImage].url || "/placeholder.svg"}
-              alt={product.name}
+              src={product.images[selectedImage]?.url || "/placeholder.svg"}
+              alt={productImageAlt(product.images[selectedImage] ?? {}, "en", product.name)}
+              sizes="(max-width: 896px) 100vw, 896px"
               fill
               className="object-contain"
             />

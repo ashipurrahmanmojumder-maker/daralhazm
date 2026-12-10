@@ -3,7 +3,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
-import { Tag, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { Tag, ArrowRight } from "lucide-react";
 import { Button } from "../ui/button";
 import { useState, useEffect } from "react";
 

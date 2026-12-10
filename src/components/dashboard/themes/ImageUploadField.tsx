@@ -6,14 +6,12 @@ interface ImageUploadFieldProps {
   label: string;
   value?: string | null;
   onChange: (url: string) => void;
-  folder?: string;
 }
 
 export function ImageUploadField({
   label,
   value,
   onChange,
-  folder = "misk-blooming/content",
 }: ImageUploadFieldProps) {
   return (
     <div className="space-y-3">
@@ -45,8 +43,7 @@ export function ImageUploadField({
             }
           }}
           maxFiles={1}
-          folder={folder}
-          acceptedTypes={["image/jpeg", "image/png", "image/webp"]}
+          purpose="content"
         />
       )}
     </div>

@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, Variants } from "framer-motion";
 import { Heart, Truck, Award, Leaf, Gift, ArrowRight } from "lucide-react";
-import { Button } from "@/src/components/ui/button";
 
 // Animation Variants
 const fadeInUp: Variants = {

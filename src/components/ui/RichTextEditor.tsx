@@ -29,8 +29,6 @@ import {
   Code,
   Heading1,
   Heading2,
-  Check,
-  X,
   Loader2,
 } from "lucide-react";
 
@@ -99,6 +97,8 @@ export default function RichTextEditor({
       bulletList: { keepMarks: true, keepAttributes: false },
       orderedList: { keepMarks: true, keepAttributes: false },
       heading: false, // Disabling default heading to use custom configuration
+      link: false,
+      underline: false,
     }),
     Heading.configure({ levels: [1, 2, 3] }),
     Underline,

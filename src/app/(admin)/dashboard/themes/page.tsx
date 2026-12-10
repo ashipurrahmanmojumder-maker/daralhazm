@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { LayoutDashboard, Home, Image as ImageIcon, Info, Phone, Palette, PanelBottom } from "lucide-react";
+import { Home, Image as ImageIcon, Info, Phone, PanelBottom } from "lucide-react";
 import AboutSection from "@/src/components/dashboard/themes/AboutSection";
 import ContactSection from "@/src/components/dashboard/themes/ContactSection";
 import CollectionPage from "@/src/components/dashboard/themes/CollectionPage";

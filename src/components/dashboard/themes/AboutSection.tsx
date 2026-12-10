@@ -11,7 +11,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@radix-ui/react-accordion";
-import { ChevronDown, Save, Loader2, AlertCircle } from "lucide-react";
+import { ChevronDown, Save, Loader2 } from "lucide-react";
 import { Input } from "../../ui/input";
 import Button from "../../ui/button";
 import { useMutation, useQuery } from "@apollo/client";
@@ -130,7 +130,6 @@ export default function AboutSection() {
                       label="Hero Banner Image"
                       value={field.value}
                       onChange={field.onChange}
-                      folder="misk-blooming/about"
                     />
                   )}
                 />
@@ -157,7 +156,6 @@ export default function AboutSection() {
                       label="Story Image"
                       value={field.value}
                       onChange={field.onChange}
-                      folder="misk-blooming/about"
                     />
                   )}
                 />

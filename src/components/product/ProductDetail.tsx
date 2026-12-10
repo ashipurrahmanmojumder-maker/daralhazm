@@ -32,13 +32,13 @@ export default function ProductDetail({ slug }: ProductDetailProps) {
     "price",
     "compareAtPrice",
     "quantity",
-    "images {url}",
+    "images {url altEn altAr}",
     "featured",
     "tags",
     "careInstructions",
     "sku",
     "featuredImage",
-    "Review {id rating comment createdAt user{id firstName email emailVerified}}",
+    "Review {id rating comment createdAt user{firstName lastName emailVerified}}",
     "variantOptions {id name values}",
   ]);
 

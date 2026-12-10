@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import SlideFormDialog from "./SlideFormDialog";
+import { csrfFetch } from "@/src/lib/csrf-fetch";
 
 // Define strict type for safety
 type Slide = {
@@ -42,7 +43,7 @@ export default function HeroTable() {
   async function fetchSlides() {
     try {
       setIsLoading(true);
-      const r = await fetch("/api/hero-slides");
+      const r = await fetch("/api/hero-slides?scope=admin");
       if (!r.ok) throw new Error("Failed to fetch");
       const data = await r.json();
       // Ensure we sort by order locally immediately
@@ -75,20 +76,20 @@ export default function HeroTable() {
         );
 
         // Optimistic UI update
-        const reorderedSlides = [...slides];
-        newOrder.forEach((item) => {
-          const slide = reorderedSlides.find((s) => s.id === item.id);
-          if (slide) slide.order = item.order as number;
-        });
-        reorderedSlides.sort((a, b) => a.order - b.order);
+        const positions = new Map(newOrder.map(({ id, order }) => [id, order]));
+        const reorderedSlides = slides.map((slide) => ({
+          ...slide,
+          order: positions.get(slide.id) ?? slide.order,
+        })).sort((a, b) => a.order - b.order);
         setSlides(reorderedSlides);
 
         try {
-          await fetch("/api/hero-slides-reorder", {
+          const response = await csrfFetch("/api/hero-slides-reorder", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(newOrder),
           });
+          if (!response.ok) throw new Error("Save failed");
           toast.success("New order saved");
         } catch (error) {
           toast.error("Failed to save order");
@@ -107,7 +108,8 @@ export default function HeroTable() {
     setSlides(slides.filter((s) => s.id !== id));
 
     try {
-      await fetch(`/api/hero-slides/${id}`, { method: "DELETE" });
+      const response = await csrfFetch(`/api/hero-slides/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Delete failed");
       toast.success("Deleted successfully");
     } catch (error) {
       toast.error("Failed to delete");
@@ -124,11 +126,12 @@ export default function HeroTable() {
     );
 
     try {
-      await fetch(`/api/hero-slides/${id}/publish`, {
+      const response = await csrfFetch(`/api/hero-slides/${id}/publish`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ published: newStatus }),
       });
+      if (!response.ok) throw new Error("Update failed");
       toast.success(newStatus ? "Slide Published" : "Slide Unpublished");
     } catch (error) {
       toast.error("Update failed");

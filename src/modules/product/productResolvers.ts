@@ -1,6 +1,8 @@
 import { prisma } from "@/src/lib/db";
-import { isAdmin } from "@/src/lib/isAdmin";
-import { redis } from "@/src/lib/redis";
+import { isAdmin, validateAdmin } from "@/src/lib/isAdmin";
+import { catalogKeys, invalidateProducts, readCatalog } from "@/src/lib/catalog-cache";
+import { productGalleryError } from "@/src/lib/product-media";
+import { productImageOrder, saveProductGallery, type GalleryInput } from "@/src/lib/product-gallery-db";
 interface CreateProductInput {
   id: string;
   name: string;
@@ -32,7 +34,7 @@ interface CreateProductInput {
   personalization: boolean;
   careInstructions?: string;
   occasions: string[];
-  images: { url: string; publicId: string }[];
+  images: GalleryInput[];
   dimensions?: {
     weight: number;
     length: number;
@@ -48,61 +50,52 @@ interface CreateProductArgs {
 
 export const ProductResolvers = {
   Query: {
+    adminProducts: async (_: unknown, __: unknown, context: { userId: string | null }) => {
+      await validateAdmin(context.userId);
+      return prisma.product.findMany({ include: { images: { orderBy: productImageOrder } } });
+    },
+    adminProductBySlug: async (_: unknown, { slug }: { slug: string }, context: { userId: string | null }) => {
+      await validateAdmin(context.userId);
+      return prisma.product.findUnique({
+        where: { slug },
+        include: { images: { orderBy: productImageOrder }, dimensions: true, variantOptions: true },
+      });
+    },
     products: async (_: any, args: { where?: { featured?: boolean } }) => {
-      const cacheKey = args.where?.featured
-        ? "featured-products"
-        : "allProducts";
-      const cache = await redis.get(cacheKey);
-      if (cache) {
-        return typeof cache === "string" ? JSON.parse(cache) : cache;
-      }
-      try {
-        const products = await prisma.product.findMany({
-          where: {
-            ...args.where,
-            status: "active",
-          },
-          include: {
-            images: true,
-            dimensions: true,
-            variantOptions: true,
-            Review: {
-              select: {
-                rating: true,
-              },
+      const featured = args.where?.featured;
+      const key = typeof featured !== "boolean" ? catalogKeys.products : featured ? catalogKeys.featured : catalogKeys.standard;
+      return readCatalog(key, 30, () => prisma.product.findMany({
+        where: {
+          ...(typeof featured === "boolean" ? { featured } : {}),
+          status: "active",
+        },
+        include: {
+          images: { orderBy: productImageOrder },
+          dimensions: true,
+          variantOptions: true,
+          Review: {
+            select: {
+              rating: true,
             },
           },
-        });
-
-        if (!products || products.length === 0) return [];
-        await redis.set(cacheKey, JSON.stringify(products), { ex: 60 * 60 * 6 });
-        return products;
-      } catch (error: any) {
-        console.error("❌ Prisma Error in products resolver:", error);
-        throw new Error(`Database error: ${error.message || "Unknown error"}`);
-      }
+        },
+      }));
     },
 
     productBySlug: async (_: any, args: { slug: string }) => {
-      const cache = await redis.get(`product:${args.slug}`);
-      if (cache) {
-        return typeof cache === "string" ? JSON.parse(cache) : cache;
-      }
       try {
         const product = await prisma.product.findUnique({
-          where: { slug: args.slug },
+          where: { slug: args.slug, status: "active" },
           include: {
-            images: true,
+            images: { orderBy: productImageOrder },
             dimensions: true,
             variantOptions: true,
             Review: {
               include: {
                 user: {
                   select: {
-                    id: true,
                     firstName: true,
                     lastName: true,
-                    email: true,
                     emailVerified: true,
                   },
                 },
@@ -110,10 +103,8 @@ export const ProductResolvers = {
             },
           },
         });
-        if (!product) throw new Error("Product not found");
-        await redis.set(`product:${args.slug}`, JSON.stringify(product), {
-          ex: 60 * 60 * 6,
-        });
+        if (!product) return null;
+
         return product;
       } catch (error: any) {
         console.error(`❌ Prisma Error in productBySlug (${args.slug}):`, error);
@@ -129,7 +120,6 @@ export const ProductResolvers = {
       context: { userId: string }
     ) => {
       const productData = args.data;
-      console.log(productData);
 
       try {
         const { userId } = context;
@@ -137,50 +127,50 @@ export const ProductResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
+        if (productData.images) {
+          const error = productGalleryError(productData.images, productData.featuredImage);
+          if (error) throw new Error(error);
+        }
+
         // Check duplicate slug
         const existing = await prisma.product.findUnique({
           where: { slug: productData.slug },
         });
         if (existing) throw new Error("Product with this slug already exists");
 
-        const product = await prisma.product.create({
-          data: {
-            ...productData,
-            images: productData?.images
-              ? {
-                create: productData?.images.map((img: any) => ({
-                  url: img?.url,
-                  publicId: img?.publicId,
-                })),
-              }
-              : undefined,
-            dimensions: productData?.dimensions
-              ? {
-                create: {
-                  weight: productData.dimensions.weight,
-                  length: productData.dimensions.length,
-                  width: productData.dimensions.width,
-                  height: productData.dimensions.height,
-                },
-              }
-              : undefined,
-            variantOptions: productData?.variantOptions
-              ? {
-                create: productData?.variantOptions.map((opt: any) => ({
-                  name: opt.name,
-                  values: opt.values,
-                })),
-              }
-              : undefined,
-          },
-          include: {
-            images: true,
-            dimensions: true,
-            variantOptions: true,
-          },
-        });
-        await redis.del("allProducts");
-        await redis.del("featured-products");
+        const { images, ...fields } = productData;
+        const product = await prisma.$transaction(async tx => {
+          const created = await tx.product.create({
+            data: {
+              ...fields,
+              featuredImage: fields.featuredImage ?? 0,
+              dimensions: productData?.dimensions
+                ? {
+                  create: {
+                    weight: productData.dimensions.weight,
+                    length: productData.dimensions.length,
+                    width: productData.dimensions.width,
+                    height: productData.dimensions.height,
+                  },
+                }
+                : undefined,
+              variantOptions: productData?.variantOptions
+                ? {
+                  create: productData?.variantOptions.map((opt: any) => ({
+                    name: opt.name,
+                    values: opt.values,
+                  })),
+                }
+                : undefined,
+            },
+          });
+          if (images) await saveProductGallery(tx, created.id, images, [], productData.featuredImage ?? 0);
+          return tx.product.findUniqueOrThrow({
+            where: { id: created.id },
+            include: { images: { orderBy: productImageOrder }, dimensions: true, variantOptions: true },
+          });
+        }, { timeout: 25000 });
+        await invalidateProducts();
         return product;
       } catch (error: any) {
         console.error("❌ Create Product Error:", error);
@@ -211,55 +201,59 @@ export const ProductResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-        const { variantOptions, ...rest } = data;
+        const { id: _id, images, featuredImage, variantOptions, ...rest } = data;
+        if (images) {
+          const error = productGalleryError(images, featuredImage);
+          if (error) throw new Error(error);
+        }
 
-        const updated = await prisma.product.update({
-          where: { slug },
-          data: {
-            ...rest,
+        const updated = await prisma.$transaction(async tx => {
+          const current = await tx.product.update({
+            where: { slug },
+            data: {
+              ...rest,
 
-            // Dimensions update
-            dimensions: rest.dimensions
-              ? {
-                upsert: {
-                  create: rest.dimensions,
-                  update: rest.dimensions,
-                },
-              }
-              : undefined,
+              // Dimensions update
+              dimensions: rest.dimensions
+                ? {
+                  upsert: {
+                    create: rest.dimensions,
+                    update: rest.dimensions,
+                  },
+                }
+                : undefined,
 
-            // Images update
-            images: rest.images
-              ? {
-                deleteMany: {},
-                create: rest.images.map((img) => ({
-                  url: img.url,
-                  publicId: img.publicId,
-                })),
-              }
-              : undefined,
+              // ✅ Variant Options update
+              variantOptions: variantOptions
+                ? {
+                  deleteMany: {}, // remove old
+                  create: variantOptions.map((opt) => ({
+                    name: opt.name,
+                    values: opt.values,
+                  })),
+                }
+                : undefined,
+            },
 
-            // ✅ Variant Options update
-            variantOptions: variantOptions
-              ? {
-                deleteMany: {}, // remove old
-                create: variantOptions.map((opt) => ({
-                  name: opt.name,
-                  values: opt.values,
-                })),
-              }
-              : undefined,
-          },
+            include: { images: { orderBy: productImageOrder } },
+          });
+          if (images) {
+            await saveProductGallery(tx, current.id, images, current.images,
+              featuredImage ?? Math.min(Math.max(current.featuredImage, 0), images.length - 1));
+          } else if (featuredImage !== undefined) {
+            if (productGalleryError(current.images, featuredImage)) throw new Error("Choose a featured image from the gallery.");
+            await tx.product.update({
+              where: { id: current.id },
+              data: { featuredImage, featuredGalleryImageId: current.images[featuredImage].id },
+            });
+          }
+          return tx.product.findUniqueOrThrow({
+            where: { id: current.id },
+            include: { images: { orderBy: productImageOrder }, dimensions: true, variantOptions: true },
+          });
+        }, { isolationLevel: "Serializable", timeout: 25000 });
 
-          include: {
-            images: true,
-            variantOptions: true,
-          },
-        });
-
-        await redis.del(`product:${slug}`);
-        await redis.del("allProducts");
-        await redis.del("featured-products");
+        await invalidateProducts();
 
         return updated;
       } catch (error: any) {
@@ -289,12 +283,10 @@ export const ProductResolvers = {
         const userRole = await isAdmin(context?.userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-        const deleted = await prisma.product.delete({
-          where: { slug },
-        });
-        await redis.del("allProducts");
-        await redis.del("featured-products");
-        await redis.del(`product:${slug}`);
+        const deleted = await prisma.$transaction(tx => tx.product.delete({
+          where: { slug, OrderItem: { none: {} } },
+        }), { isolationLevel: "Serializable" });
+        await invalidateProducts();
 
         return deleted;
       } catch (error) {

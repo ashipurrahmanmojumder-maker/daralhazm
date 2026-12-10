@@ -23,11 +23,15 @@ export const ProductTypeDefs = gql`
 
   type CloudinaryImage {
     publicId: String!
+    altEn: String
+    altAr: String
     url: String!
   }
 
   input CloudinaryImageInput {
     publicId: String!
+    altEn: String
+    altAr: String
     url: String!
   }
   type variantOptions {
@@ -162,6 +166,8 @@ export const ProductTypeDefs = gql`
   type Query {
     products(where: ProductFilter): [Product!]!
     productBySlug(slug: String!): Product
+    adminProducts: [Product!]!
+    adminProductBySlug(slug: String!): Product
   }
 
   type Mutation {

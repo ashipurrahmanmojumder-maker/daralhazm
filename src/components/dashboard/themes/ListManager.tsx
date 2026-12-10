@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Trash2, Edit2, X, Save, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, Edit2, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
 import { ImageUploadField } from "./ImageUploadField";
@@ -117,7 +117,6 @@ export function ListManager({
                       label={field.label}
                       value={formData[field.name]}
                       onChange={(url) => updateField(field.name, url)}
-                      folder="misk-blooming/content"
                     />
                   ) : field.type === "textarea" ? (
                     <div className="space-y-1">

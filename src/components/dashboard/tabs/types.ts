@@ -1,5 +1,4 @@
 import { ProductFormData } from "@/src/app/(admin)/dashboard/products/add/page";
-import { getResponsiveImageUrls } from "@/src/lib/cloudinary";
 
 type CloudinaryFile = {
   url: string;
@@ -23,7 +22,7 @@ export interface TabProps {
     id: string;
     name: string;
     desription?: string | undefined;
-    subcategories?: string[] | undefined;
+    subcategories?: SubCategory[];
   };
   removeTag?: (tag: string) => void;
   newTag?: string;

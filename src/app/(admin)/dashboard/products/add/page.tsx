@@ -1,13 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "../../../../../components/ui/button";
 import {
   ArrowLeft,
-  Save,
   AlertCircle,
-  CheckCircle,
   Loader2,
   DollarSign,
   Package,
@@ -16,7 +14,6 @@ import {
   FileText,
   Sparkles,
   ImageIcon,
-  Cloud,
   Layers,
   X,
   ChevronRight,
@@ -39,11 +36,14 @@ import VariantsTab from "@/src/components/product/VariantsTab";
 import { toast } from "sonner";
 import { useCategories } from "@/src/hooks/useCategories";
 import { cn } from "@/src/lib/utils";
+import { productGalleryError, replaceProductImage } from "@/src/lib/product-media";
 
 // --- Types (Kept same as provided) ---
 interface CloudinaryImage {
   url: string;
   publicId: string;
+  altEn?: string | null;
+  altAr?: string | null;
 }
 export interface VariantOption {
   id: string;
@@ -210,6 +210,7 @@ export default function AddProductPage() {
     GET_PRODUCT_BY_SLUG,
     {
       variables: { slug: slug },
+      fetchPolicy: "network-only",
       skip: !slug,
     }
   );
@@ -382,6 +383,15 @@ export default function AddProductPage() {
       });
   };
 
+  const imageFingerprints = useRef(new Map<string, string>());
+  const replaceImage = (publicId: string, replacement: CloudinaryImage) => {
+    setIsDirty(true);
+    setFormData(previous => {
+      const images = replaceProductImage(previous.images, publicId, replacement);
+      return images === previous.images ? previous : { ...previous, images: [...images] };
+    });
+  };
+
   // Validation
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -414,12 +424,8 @@ export default function AddProductPage() {
     }
 
     // Images
-    if (formData.images.length === 0) {
-      newErrors.images = "At least one product image is required";
-    }
-    if (formData.images.length > 10) {
-      newErrors.images = "Maximum 10 images allowed";
-    }
+    const galleryError = productGalleryError(formData.images, formData.featuredImage);
+    if (galleryError) newErrors.images = galleryError;
 
     // SEO
     if (formData.seoTitle.length > 60) {
@@ -445,22 +451,32 @@ export default function AddProductPage() {
   };
 
   // Submits
+  const productPayload = () => {
+    const { images, dimensions, variantOptions, ...fields } = formData;
+    const { __typename: _typename, ...clean } = fields as typeof fields & { __typename?: string };
+    return {
+      ...clean,
+      images: images.map(({ url, publicId, altEn, altAr }) => ({ url, publicId, altEn, altAr })),
+      dimensions: dimensions ? {
+        weight: dimensions.weight, length: dimensions.length, width: dimensions.width, height: dimensions.height,
+      } : undefined,
+      variantOptions: variantOptions?.map(({ name, values }) => ({ name, values })),
+    };
+  };
   const handleSave = async (status: "draft" | "active" = "draft") => {
     if (!validateForm()) {
       setSaveStatus("error");
       return;
     }
-    console.log(formData);
     setSaveStatus("saving");
     try {
       const productData = {
-        ...formData,
+        ...productPayload(),
         status,
         id: formData.sku || `MB-${Date.now()}`, // Fallback ID
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      console.log("🚀 ~ handleSave ~ productData:", productData);
 
       const res = await createProduct({ variables: { data: productData } });
 
@@ -472,11 +488,8 @@ export default function AddProductPage() {
       setSaveStatus("saved");
       setIsDirty(false);
 
-      // Reset form if draft, navigate if published
       if (status === "draft") {
-        setFormData(initialFormData);
-        setActiveTab("basic");
-        toast.info("Form reset. You can create another product.");
+        router.replace(`/dashboard/products/add?slug=${encodeURIComponent(formData.slug)}`);
       } else {
         router.push("/dashboard/products");
       }
@@ -497,10 +510,7 @@ export default function AddProductPage() {
     setSaveStatus("saving");
 
     try {
-      // Construct clean payload (omit __typename, etc if needed by GQL)
-      const { ...cleanData } = formData;
-
-      await updateProduct({ variables: { slug, data: cleanData } });
+      await updateProduct({ variables: { slug, data: productPayload() } });
 
       toast.success("Product updated successfully");
       setSaveStatus("saved");
@@ -619,14 +629,14 @@ export default function AddProductPage() {
                 )}
               </AnimatePresence>
 
-              <Button
+              {!slug && <Button
                 variant="outline"
                 onClick={() => handleSave("draft")}
                 disabled={saveStatus === "saving"}
-                className="hidden sm:flex border-border bg-background hover:bg-muted"
+                className="border-border bg-background hover:bg-muted"
               >
                 Save Draft
-              </Button>
+              </Button>}
 
               {slug ? (
                 <Button
@@ -775,9 +785,7 @@ export default function AddProductPage() {
                           id: categoryObj.id,
                           name: categoryObj.name,
                           desription: (categoryObj as any).description,
-                          subcategories: categoryObj.subcategories?.map(
-                            (s: any) => s.name
-                          ),
+                          subcategories: categoryObj.subcategories,
                         }
                         : undefined
                     }
@@ -819,6 +827,8 @@ export default function AddProductPage() {
                     handleInputChange={handleInputChange}
                     errors={errors}
                     handleImagesUploaded={handleImagesUploaded}
+                    replaceImage={replaceImage}
+                    fingerprints={imageFingerprints.current}
                   />
                 )}
 

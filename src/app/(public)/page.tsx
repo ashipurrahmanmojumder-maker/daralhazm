@@ -4,6 +4,7 @@ import { PERFUME_PREVIEW_ENABLED } from "@/src/config/perfumePreview";
 import { previewProducts } from "@/src/data/perfumePreview";
 import { resolvePreviewProductImages } from "@/src/lib/storefrontImages";
 import type { Product } from "@/src/types";
+import { productImageOrder } from "@/src/lib/product-gallery-db";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function HomePage() {
       },
       take: 10,
       include: {
-        images: true,
+        images: { orderBy: productImageOrder },
         Review: {
           select: {
             rating: true,

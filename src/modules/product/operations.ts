@@ -32,6 +32,8 @@ export const CREATE_PRODUCT = gql`
       images {
         url
         publicId
+        altEn
+        altAr
       }
       featuredImage
       seoTitle
@@ -55,7 +57,7 @@ export const CREATE_PRODUCT = gql`
 // --------------------
 export const GET_PRODUCT_BY_SLUG = gql`
   query GetProductBySlug($slug: String!) {
-    productBySlug(slug: $slug) {
+    productBySlug: adminProductBySlug(slug: $slug) {
       id
       name
       slug
@@ -82,6 +84,8 @@ export const GET_PRODUCT_BY_SLUG = gql`
       images {
         url
         publicId
+        altEn
+        altAr
       }
       featuredImage
       seoTitle
@@ -138,6 +142,8 @@ export const UPDATE_PRODUCT = gql`
       images {
         url
         publicId
+        altEn
+        altAr
       }
       featuredImage
       seoTitle

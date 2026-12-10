@@ -269,7 +269,7 @@ export default function ReviewsTab({
                   To ensure authenticity, please sign in to leave a review for
                   this product.
                 </p>
-                <Link href={`/auth/login?callbackUrl=${product.slug}`}>
+                <Link href={`/auth/login?callbackUrl=${encodeURIComponent(`/products/${encodeURIComponent(product.slug)}`)}`}>
                   <Button
                     variant="outline"
                     className="w-full border-border text-foreground hover:bg-accent hover:text-accent-foreground"

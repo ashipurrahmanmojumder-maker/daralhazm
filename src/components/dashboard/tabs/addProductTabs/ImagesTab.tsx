@@ -1,15 +1,25 @@
 import { CloudinaryFileUpload } from "@/src/components/ui/CloudinaryFileUpload";
 import { CloudinaryImageGallery } from "@/src/components/ui/CloudinaryImageGallery";
 import { Cloud, Zap } from "lucide-react";
-import React from "react";
+import { useState } from "react";
 import { TabProps } from "../types";
+import { maxProductImages } from "@/src/lib/product-media";
+import { Button } from "@/src/components/ui/button";
 
+type GalleryImage = TabProps["formData"]["images"][number];
 function ImagesTab({
   formData,
   handleInputChange,
   errors,
   handleImagesUploaded,
-}: TabProps) {
+  replaceImage,
+  fingerprints,
+}: TabProps & {
+  replaceImage: (publicId: string, replacement: GalleryImage) => void;
+  fingerprints: Map<string, string>;
+}) {
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   return (
     <div className="space-y-6 l">
       <div>
@@ -27,25 +37,33 @@ function ImagesTab({
 
       {/* Cloudinary File Upload Component */}
       <CloudinaryFileUpload
-        onFilesUploaded={handleImagesUploaded ?? (() => {})}
-        maxFiles={10}
-        maxFileSize={10}
+        onFilesUploaded={(files) => {
+          if (replacing && files[0]) {
+            replaceImage(replacing, files[0]);
+            setReplacing(null);
+          } else {
+            handleImagesUploaded?.(files);
+          }
+        }}
+        maxFiles={maxProductImages}
+        replace={replacing !== null}
+        fingerprints={fingerprints}
+        onUploadingChange={setUploading}
+        label={replacing ? "Choose replacement image" : "Choose images"}
         existingFiles={formData?.images.map((img) => ({
           url: img.url,
           publicId: img.publicId,
         }))}
         className={errors?.images ? "border-red-300" : ""}
-        folder="misk-blooming/products"
-        tags={[
-          "product",
-          "misk-blooming",
-          formData.category || "uncategorized",
-        ]}
+        purpose="products"
       />
+      {replacing && (
+        <Button type="button" variant="outline" disabled={uploading} onClick={() => setReplacing(null)}>Cancel replacement</Button>
+      )}
 
       {/* Cloudinary Image Gallery */}
       {formData.images.length > 0 && (
-        <div className="space-y-4">
+        <div className="space-y-4" inert={replacing !== null}>
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-medium text-gray-900 flex items-center">
               Optimized Images
@@ -53,13 +71,17 @@ function ImagesTab({
               <Zap className="w-4 h-4 ml-1 text-yellow-500" />
             </h3>
             <div className="text-sm text-foreground ">
-              {formData.images.length} of 10 images
+              {formData.images.length} of {maxProductImages} images
             </div>
           </div>
 
           <CloudinaryImageGallery
             images={formData?.images}
             featuredIndex={formData.featuredImage}
+            productName={formData.name}
+            onReplace={setReplacing}
+            onAltChange={(id, language, value) => handleInputChange("images",
+              formData.images.map(image => image.publicId === id ? { ...image, [language]: value } : image))}
             onImagesChange={(images) => handleInputChange("images", images)}
             onFeaturedChange={(index) =>
               handleInputChange("featuredImage", index)

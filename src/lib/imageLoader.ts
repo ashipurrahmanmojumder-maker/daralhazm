@@ -1,11 +1,8 @@
-export default function cloudinaryLoader({ src, width, quality }: any) {
-  const params = ["f_auto", "c_limit", `w_${width}`, `q_${quality || "auto"}`];
+import type { ImageLoaderProps } from "next/image";
 
-  // If src is already a full Cloudinary URL, we need to insert params
-  if (src.includes("res.cloudinary.com")) {
-    const parts = src.split("/upload/");
-    return `${parts[0]}/upload/${params.join(",")}/${parts[1]}`;
-  }
-
-  return src;
+export default function cloudinaryLoader({ src, width, quality }: ImageLoaderProps) {
+  return src.replace(
+    /^(https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/)/,
+    `$1f_auto,c_limit,w_${width},q_${quality ?? "auto"}/`,
+  );
 }

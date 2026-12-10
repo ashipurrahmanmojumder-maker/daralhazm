@@ -44,7 +44,7 @@ export default function VariantsTab({
   // Updates the formData.variantOptions array
   const updateOption = (name: "Size" | "Color", newValues: string[]) => {
     // Create a copy of the options array
-    let updatedOptions = [...formData.variantOptions];
+    const updatedOptions = [...formData.variantOptions];
 
     // Check if this specific option (Size or Color) already exists in the form data
     const existingIndex = updatedOptions.findIndex((opt) => opt.name === name);

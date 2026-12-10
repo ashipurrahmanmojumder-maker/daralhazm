@@ -3,7 +3,8 @@ import { uploadToCloudinary } from "@/src/lib/cloudinary";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { X, Plus, Upload, Image as ImageIcon } from "lucide-react"; // Optional: assuming you might have lucide-react, if not, text fallback is provided below
+import { csrfFetch } from "@/src/lib/csrf-fetch";
+// Optional: assuming you might have lucide-react, if not, text fallback is provided below
 
 type SlideFormProps = {
   slide?: any;
@@ -57,10 +58,7 @@ export default function SlideFormDialog({ slide, onSaved }: SlideFormProps) {
     try {
       toast.loading("Uploading image...");
 
-      const result = await uploadToCloudinary(file, {
-        folder: "misk/hero", // optional
-        tags: ["hero", "slider"],
-      });
+      const result = await uploadToCloudinary(file, "hero");
 
       setPreview(result.secure_url);
       setValue("imageUrl", result.secure_url);
@@ -79,14 +77,18 @@ export default function SlideFormDialog({ slide, onSaved }: SlideFormProps) {
     const method = slide?.id ? "PUT" : "POST";
     const url = slide?.id ? `/api/hero-slides/${slide.id}` : `/api/hero-slides`;
 
-    await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    toast.success(slide ? "Slide Updated " : "Slide Created ");
-    onSaved?.();
+    try {
+      const response = await csrfFetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) throw new Error("Save failed");
+      toast.success(slide ? "Slide updated" : "Slide created");
+      onSaved?.();
+    } catch {
+      toast.error("Could not save the slide");
+    }
   }
 
   // Shared input class styles

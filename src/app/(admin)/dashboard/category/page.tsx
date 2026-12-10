@@ -296,8 +296,7 @@ export default function CategoryPage() {
                     <CloudinaryFileUpload
                       onFilesUploaded={handleFilesUploaded}
                       maxFiles={1}
-                      folder="category_images"
-                      tags={["category"]}
+                      purpose="categories"
                     />
                   )}
                 </div>

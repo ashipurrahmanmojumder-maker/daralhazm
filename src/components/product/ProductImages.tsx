@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Eye, Award } from "lucide-react";
 import { Product } from "@/src/types";
+import { productImageAlt } from "@/src/lib/product-media";
 
 interface ProductImagesProps {
   product: Product;
@@ -40,8 +41,8 @@ export default function ProductImages({
       {/* Main Image */}
       <div className="relative aspect-square rounded-2xl overflow-hidden bg-background shadow-luxury group">
         <Image
-          src={product.images[selectedImage].url || "/placeholder.svg"}
-          alt={product.name}
+          src={product.images[selectedImage]?.url || "/placeholder.svg"}
+          alt={productImageAlt(product.images[selectedImage] ?? {}, "en", product.name)}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           priority
@@ -107,10 +108,10 @@ export default function ProductImages({
           >
             <Image
               src={image.url || "/placeholder.svg"}
-              alt={`${product.name} ${index + 1}`}
+              alt={productImageAlt(image, "en", `${product.name} ${index + 1}`)}
               fill
-              priority
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              loading="lazy"
+              sizes="80px"
               className="object-cover aspect-square"
             />
           </button>

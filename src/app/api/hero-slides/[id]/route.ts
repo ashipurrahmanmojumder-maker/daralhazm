@@ -1,8 +1,8 @@
 import { getSessionUserId } from "@/src/lib/session";
 import { isAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
-import { redis } from "@/src/lib/redis";
 import { NextResponse } from "next/server";
+import { verifyCsrf } from "@/src/lib/csrf";
 
 export async function PUT(
   req: Request,
@@ -11,6 +11,7 @@ export async function PUT(
   const actor = await getSessionUserId();
   if (!actor) return new Response("Unauthorized", { status: 401 });
   if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
+  if (!(await verifyCsrf())) return new Response("CSRF", { status: 403 });
   const resolvedParams = await params;
   const id = resolvedParams.id;
   try {
@@ -28,10 +29,8 @@ export async function PUT(
         buttons: body.buttons ?? [],
       },
     });
-    await redis.del("heroSlidesCache"); // Invalidate cache
     return NextResponse.json(slide);
   } catch (error) {
-    console.error("UPDATE SLIDE ERROR:", error);
     return NextResponse.json(
       { error: "Failed to update slide" },
       { status: 500 }
@@ -46,6 +45,7 @@ export async function DELETE(
   const actor = await getSessionUserId();
   if (!actor) return new Response("Unauthorized", { status: 401 });
   if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
+  if (!(await verifyCsrf())) return new Response("CSRF", { status: 403 });
   try {
     const resolvedParams = await params;
     const id = resolvedParams.id;
@@ -56,10 +56,8 @@ export async function DELETE(
     }
 
     await prisma.heroSlide.delete({ where: { id } });
-    await redis.del("heroSlidesCache"); // Invalidate cache
     return NextResponse.json({ message: "Slide deleted ✅" });
   } catch (error) {
-    console.error("DELETE SLIDE ERROR:", error);
     return NextResponse.json(
       { error: "Failed to delete slide" },
       { status: 500 }

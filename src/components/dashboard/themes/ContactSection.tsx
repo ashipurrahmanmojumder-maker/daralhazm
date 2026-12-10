@@ -120,7 +120,6 @@ export default function ContactSection() {
                       label="Hero Banner Image"
                       value={field.value}
                       onChange={field.onChange}
-                      folder="misk-blooming/contact"
                     />
                   )}
                 />

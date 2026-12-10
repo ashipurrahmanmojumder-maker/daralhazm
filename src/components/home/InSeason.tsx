@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Sparkles, Calendar } from "lucide-react";
+import { Sparkles, Calendar } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "../ui/button";
 

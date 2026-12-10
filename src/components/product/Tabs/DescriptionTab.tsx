@@ -1,6 +1,7 @@
 import { Product } from "@/src/types";
 import { motion } from "framer-motion";
 import { CheckCircle } from "lucide-react";
+import { renderableRichText } from "@/src/lib/rich-text";
 
 interface DescriptionTabProps {
   product: Product;
@@ -23,7 +24,7 @@ export default function DescriptionTab({ product }: DescriptionTabProps) {
         <div
           className="all-unset safe-html"
           dangerouslySetInnerHTML={{
-            __html: product.description || "",
+            __html: renderableRichText(product.description || ""),
           }}
         />
 

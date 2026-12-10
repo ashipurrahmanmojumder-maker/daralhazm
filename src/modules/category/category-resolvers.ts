@@ -1,87 +1,22 @@
 import { prisma } from "@/src/lib/db";
-import { redis } from "@/src/lib/redis";
+import { catalogKeys, invalidateCatalog, readCatalog } from "@/src/lib/catalog-cache";
 import { Category, SubCategory } from "./categoryTypes";
 import { isAdmin } from "@/src/lib/isAdmin";
 import { isPlaceholderDatabase } from "@/src/lib/environment";
 
 export const CategoryResolvers = {
   Query: {
-    categories: async (_: any, __: any) => {
+    categories: async () => {
       if (isPlaceholderDatabase()) return [];
-      try {
-        const cache = await redis.get("categories:all");
-        if (cache) {
-          return cache;
-        }
-
-        const categories = await prisma.category.findMany({
-          include: {
-            subcategories: true,
-          },
-        });
-        if (!categories) throw new Error("No categories found");
-        await redis.set("categories:all", JSON.stringify(categories), {
-          ex: 60 * 60,
-        });
-        return categories;
-      } catch (error) {
-        throw new Error("Failed to fetch categories");
-      }
+      return readCatalog(catalogKeys.categories, 120, () =>
+        prisma.category.findMany({ include: { subcategories: true } }));
     },
-    category: async (_: any, args: { id: string }) => {
-      try {
-        const cache = await redis.get(`category:${args.id}`);
-        if (cache) {
-          return cache;
-        }
-        const category = await prisma.category.findUnique({
-          where: { id: args.id },
-          include: { subcategories: true },
-        });
-        await redis.set(`category:${args.id}`, JSON.stringify(category), {
-          ex: 60 * 60,
-        }); // 1 hour
-        return category;
-      } catch (error) {
-        throw new Error("Failed to fetch category");
-      }
-    },
-    subcategories: async (_: any, __: any) => {
-      try {
-        const cache = await redis.get("subcategories:all");
-        if (cache) {
-          return cache;
-        }
-        const subcategories = await prisma.subCategory.findMany({
-          include: {
-            category: true,
-          },
-        });
-        if (!subcategories) throw new Error("No subcategories found");
-        await redis.set("subcategories:all", JSON.stringify(subcategories), {
-          ex: 60 * 60, // 1 hour
-        });
-        return subcategories;
-      } catch (error) {
-        throw new Error("Failed to fetch subcategories");
-      }
-    },
-    subcategory: async (_: any, args: { id: string }) => {
-      try {
-        const cache = await redis.get(`subcategory:${args.id}`);
-        if (cache) {
-          return cache;
-        }
-        const subcategory = await prisma.subCategory.findUnique({
-          where: { id: args.id },
-          include: { category: true },
-        });
-        await redis.set(`subcategory:${args.id}`, JSON.stringify(subcategory), {
-          ex: 60 * 60,
-        }); // 1 hour
-        return subcategory;
-      } catch (error) {}
-    },
+    category: (_: unknown, { id }: { id: string }) =>
+      prisma.category.findUnique({ where: { id }, include: { subcategories: true } }),
+    subcategories: () => readCatalog(catalogKeys.subcategories, 120, () =>
+      prisma.subCategory.findMany({ include: { category: true } })),
+    subcategory: (_: unknown, { id }: { id: string }) =>
+      prisma.subCategory.findUnique({ where: { id }, include: { category: true } }),
   },
 
   Mutation: {
@@ -106,10 +41,7 @@ export const CategoryResolvers = {
             updatedAt: args.input.updatedAt,
           },
         });
-        await redis.del("categories:all");
-        await redis.del("subcategories:all");
-        await redis.del(`category:${args.input.id}`);
-        await redis.del(`subcategory:${args.input.id}`);
+        await invalidateCatalog(catalogKeys.categories, catalogKeys.subcategories);
         return category;
       } catch (error) {
         throw new Error("Failed to create category");
@@ -135,7 +67,7 @@ export const CategoryResolvers = {
             updatedAt: args.input.updatedAt,
           },
         });
-        await redis.del("subcategories:all");
+        await invalidateCatalog(catalogKeys.categories, catalogKeys.subcategories);
         return subcategory;
       } catch (error) {
         throw new Error("Failed to create subcategory");
@@ -155,10 +87,7 @@ export const CategoryResolvers = {
         const deleted = await prisma.category.delete({
           where: { id: args.id },
         });
-        await redis.del("categories:all");
-        await redis.del(`category:${args.id}`);
-        await redis.del("subcategories:all");
-        await redis.del(`subcategory:${args.id}`);
+        await invalidateCatalog(catalogKeys.categories, catalogKeys.subcategories);
         return !!deleted;
       } catch (error) {}
     },
@@ -182,8 +111,7 @@ export const CategoryResolvers = {
             updatedAt: new Date(),
           },
         });
-        await redis.del("categories:all");
-        await redis.del(`category:${args.id}`);
+        await invalidateCatalog(catalogKeys.categories, catalogKeys.subcategories);
         return updated;
       } catch (error) {
         throw new Error("Failed to update category");
@@ -208,8 +136,7 @@ export const CategoryResolvers = {
             updatedAt: new Date(),
           },
         });
-        await redis.del("subcategories:all");
-        await redis.del(`subcategory:${args.id}`);
+        await invalidateCatalog(catalogKeys.categories, catalogKeys.subcategories);
         return updated;
       } catch (error) {
         throw new Error("Failed to update subcategory");
@@ -229,8 +156,7 @@ export const CategoryResolvers = {
         const deleted = await prisma.subCategory.delete({
           where: { id: args.id },
         });
-        await redis.del("subcategories:all");
-        await redis.del(`subcategory:${args.id}`);
+        await invalidateCatalog(catalogKeys.categories, catalogKeys.subcategories);
         return !!deleted;
       } catch (error) {
         throw new Error("Failed to delete subcategory");
