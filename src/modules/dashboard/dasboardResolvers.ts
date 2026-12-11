@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import { isAdmin } from "@/src/lib/isAdmin";
+import { confirmedOrder, paidOrderAverage } from "@/src/lib/marketing/reporting";
 
 export const DashboardResolvers = {
   Query: {
@@ -8,7 +9,8 @@ export const DashboardResolvers = {
       args: { timeRange?: number },
       context: { userId: string }
     ) => {
-      const timeRange = args.timeRange || 7; // default last 7 days
+      const timeRange = args.timeRange ?? 7;
+      if (!Number.isInteger(timeRange) || timeRange < 1 || timeRange > 90) throw new Error("Invalid reporting period");
       const { userId } = context;
 
       if (!userId) throw new Error("user ID not found");
@@ -25,6 +27,7 @@ export const DashboardResolvers = {
 
         const todayStart = new Date();
         todayStart.setHours(0, 0, 0, 0);
+        const priorStart = new Date(startDate.getTime() - (now.getTime() - startDate.getTime()));
 
         const yesterdayStart = new Date(todayStart);
         yesterdayStart.setDate(todayStart.getDate() - 1);
@@ -45,20 +48,22 @@ export const DashboardResolvers = {
           completedToday,
           recentOrdersRaw,
           topProductStats,
+          confirmedRefunds,
         ] = await prisma.$transaction([
           prisma.order.aggregate({
             _sum: { totalAmount: true },
-            where: { createdAt: { gte: startDate, lte: now } },
+            _count: { _all: true },
+            where: { ...confirmedOrder, createdAt: { gte: startDate, lte: now } },
           }),
           prisma.order.aggregate({
             _sum: { totalAmount: true },
-            where: { createdAt: { gte: yesterdayStart, lt: todayStart } },
+            where: { ...confirmedOrder, createdAt: { gte: priorStart, lt: startDate } },
           }),
           prisma.order.count({
             where: { createdAt: { gte: startDate, lte: now } },
           }),
           prisma.order.count({
-            where: { createdAt: { gte: yesterdayStart, lt: todayStart } },
+            where: { createdAt: { gte: priorStart, lt: startDate } },
           }),
           prisma.user.count({ where: { role: { in: ["USER", "GUEST"] } } }),
           prisma.user.count({
@@ -75,7 +80,7 @@ export const DashboardResolvers = {
             },
           }),
           prisma.order.count({ where: { status: "PENDING" } }),
-          prisma.product.count({ where: { quantity: { lte: 10 } } }),
+          prisma.product.count({ where: { status: "active", trackQuantity: true, quantity: { lte: prisma.product.fields.lowStockThreshold } } }),
           prisma.review.count({ where: { createdAt: { gte: startDate } } }),
           prisma.order.count({
             where: { status: "DELIVERED", createdAt: { gte: todayStart } },
@@ -86,12 +91,16 @@ export const DashboardResolvers = {
             take: 5,
             include: { user: true, items: { include: { product: true } } },
           }),
-          prisma.orderItem.groupBy({
-            by: ["productId"],
-            _count: { id: true },
-            _sum: { quantity: true },
-            orderBy: { _count: { id: "desc" } },
-            take: 5,
+          prisma.$queryRaw<{ id: string; name: string; units: bigint; value: number }[]>`
+            SELECT p.id, p.name, SUM(i.quantity) AS units, SUM(i.quantity * i.price) AS value
+            FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId" JOIN "Product" p ON p.id = i."productId"
+            WHERE o."createdAt" >= ${startDate} AND o."createdAt" <= ${now}
+              AND o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
+            GROUP BY p.id, p.name ORDER BY units DESC, p.id LIMIT 5
+          `,
+          prisma.paymentRefund.aggregate({
+            where: { state: "SUCCEEDED", attempt: { order: { createdAt: { gte: startDate, lte: now } } } },
+            _sum: { amountMinor: true },
           }),
         ]);
 
@@ -130,50 +139,19 @@ export const DashboardResolvers = {
             product: {
               id: i.product.id,
               name: i.product.name,
-              price: i.product.price,
+              price: i.price,
             },
           })),
         }));
 
-        // Top Products with growth
-        const productIds = topProductStats.map((p) => p.productId);
-        const products = await prisma.product.findMany({
-          where: { id: { in: productIds } },
-        });
-
-        const topProducts = await Promise.all(
-          topProductStats.map(async (p) => {
-            const product = products.find((pr) => pr.id === p.productId)!;
-            const currentRevenue =
-              (p._sum?.quantity || 0) * (product?.price || 0);
-
-            // Yesterday revenue for growth
-            const yesterdayRevenueAgg = await prisma.orderItem.aggregate({
-              _sum: { quantity: true },
-              where: {
-                productId: p.productId,
-                order: { createdAt: { gte: yesterdayStart, lt: todayStart } },
-              },
-            });
-            const yesterdayRevenue =
-              (yesterdayRevenueAgg._sum.quantity || 0) * (product?.price || 0);
-            const growthPercent =
-              yesterdayRevenue > 0
-                ? ((currentRevenue - yesterdayRevenue) / yesterdayRevenue) * 100
-                : 0;
-
-            return {
-              id: product.id,
-              name: product.name,
-              sales: (p._count as any).id || 0,
-              revenue: currentRevenue,
-              growthPercent: parseFloat(growthPercent.toFixed(1)),
-            };
-          })
-        );
+        const topProducts = topProductStats.map(product => ({
+          id: product.id, name: product.name, sales: Number(product.units), revenue: product.value,
+        }));
 
         const metrics = {
           totalRevenue,
+          averagePaidOrderValue: paidOrderAverage(totalRevenue, revenueAgg._count._all),
+          confirmedRefundAmount: (confirmedRefunds._sum.amountMinor ?? 0) / 100,
           revenueGrowth: parseFloat(revenueGrowth.toFixed(1)),
           totalOrders,
           ordersGrowth: parseFloat(ordersGrowth.toFixed(1)),
@@ -191,8 +169,8 @@ export const DashboardResolvers = {
 
 
         return metrics;
-      } catch (error: any) {
-        console.error("Dashboard resolver error:", error);
+      } catch {
+        console.error("Dashboard metrics read failed");
         throw new Error("Failed to fetch dashboard data");
       }
     },

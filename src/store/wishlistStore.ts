@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 import type { Product } from "../types"
+import { trackItems } from "../lib/analytics/browser"
 
 interface WishlistStore {
   items: Product[]
@@ -17,6 +18,7 @@ export const useWishlistStore = create<WishlistStore>()(
       items: [],
 
       addItem: (product) => {
+        if (get().items.some(item => item.id === product.id)) return;
         set((state) => {
           const exists = state.items.find((item) => item.id === product.id)
           if (exists) return state
@@ -25,6 +27,7 @@ export const useWishlistStore = create<WishlistStore>()(
             items: [...state.items, product],
           }
         })
+        trackItems("add_to_wishlist", [{ product, quantity: 1 }]);
       },
 
       removeItem: (productId) => {
@@ -47,6 +50,7 @@ export const useWishlistStore = create<WishlistStore>()(
     }),
     {
       name: "wishlist-storage",
+      skipHydration: true,
     },
   ),
 )

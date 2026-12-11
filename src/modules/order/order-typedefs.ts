@@ -73,8 +73,25 @@ export const OrderTypeDefs = gql`
     totalAmount: Float!
   }
 
+  type AnalyticsPurchaseItem {
+    item_id: String!
+    price: Float!
+    quantity: Int!
+    discount: Float
+  }
+
+  type AnalyticsPurchase {
+    transaction_id: String!
+    currency: String!
+    value: Float!
+    tax: Float!
+    shipping: Float!
+    items: [AnalyticsPurchaseItem!]!
+  }
+
   type Order {
     id: ID!
+    analyticsPurchase: AnalyticsPurchase
     userId: String
     firstName: String!
     lastName: String!

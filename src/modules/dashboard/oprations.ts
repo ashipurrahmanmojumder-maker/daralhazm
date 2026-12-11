@@ -4,6 +4,8 @@ export const DASHBOARD_METRICS = gql`
   query GetDashboard($timeRange: Int) {
     dashboardMetrics(timeRange: $timeRange) {
       totalRevenue
+      averagePaidOrderValue
+      confirmedRefundAmount
       revenueGrowth
       totalOrders
       ordersGrowth

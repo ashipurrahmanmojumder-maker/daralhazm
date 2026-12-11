@@ -7,6 +7,8 @@ export const dashboardTypeDefs = gql`
 
   type DashboardMetrics {
     totalRevenue: Float
+    averagePaidOrderValue: Float
+    confirmedRefundAmount: Float
     revenueGrowth: Float
     totalOrders: Int
     ordersGrowth: Float
@@ -27,7 +29,7 @@ export const dashboardTypeDefs = gql`
     name: String!
     sales: Int!
     revenue: Float!
-    growthPercent: Float!
+    growthPercent: Float
   }
 
   type DashboardOrder {

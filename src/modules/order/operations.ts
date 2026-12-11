@@ -9,9 +9,13 @@ export const CREATE_ORDER = gql`
   }
 `;
 export const GET_ORDER_BY_ID = gql`
-  query getOrderById($id: ID!, $email: String) {
+  query getOrderById($id: ID!, $email: String, $includeAnalytics: Boolean! = false) {
     orderById(id: $id, email: $email) {
       id
+      analyticsPurchase @include(if: $includeAnalytics) {
+        transaction_id currency value tax shipping
+        items { item_id price quantity discount }
+      }
       firstName
       lastName
       email

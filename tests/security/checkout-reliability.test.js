@@ -14,7 +14,7 @@ jest.mock("react-hook-form", () => ({
 }));
 jest.mock("@hookform/resolvers/zod", () => ({ zodResolver: jest.fn() }));
 jest.mock("@apollo/client", () => ({ useMutation: jest.fn(), useQuery: () => ({}) }));
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock("@/src/i18n/client", () => ({ useLocaleRouter: () => ({ push: jest.fn() }) }));
 jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 jest.mock("@/src/modules/order/operations", () => ({ CREATE_ORDER: {} }));
 jest.mock("@/src/modules/system/opration", () => ({ GET_STORE_SETTINGS: {} }));

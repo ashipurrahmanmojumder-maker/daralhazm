@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CartItem, Product } from "../types";
 import type { Coupon } from "../types/coupon";
+import { trackItems } from "../lib/analytics/browser";
 
 type AddItemResult = {
   success: boolean;
@@ -56,6 +57,8 @@ export const useCartStore = create<CartStore>()(
             }
 
             return {
+              appliedCoupon: null,
+              couponDiscount: 0,
               items: state.items.map((item) =>
                 item.product.id === product.id
                   ? { ...item, quantity: newQuantity }
@@ -74,16 +77,23 @@ export const useCartStore = create<CartStore>()(
 
           return {
             items: [...state.items, { product, quantity }],
+            appliedCoupon: null,
+            couponDiscount: 0,
           };
         });
 
+        if (result.success) trackItems("add_to_cart", [{ product, quantity }]);
         return result;
       },
 
       removeItem: (productId) => {
+        const removed = get().items.find(item => item.product.id === productId);
         set((state) => ({
+          appliedCoupon: null,
+          couponDiscount: 0,
           items: state.items.filter((item) => item.product.id !== productId),
         }));
+        if (removed) trackItems("remove_from_cart", [removed]);
       },
 
       updateQuantity: (productId, quantity) => {
@@ -92,11 +102,17 @@ export const useCartStore = create<CartStore>()(
           return;
         }
 
+        const previous = get().items.find(item => item.product.id === productId);
         set((state) => ({
+          appliedCoupon: null,
+          couponDiscount: 0,
           items: state.items.map((item) =>
             item.product.id === productId ? { ...item, quantity } : item
           ),
         }));
+        const delta = previous ? quantity - previous.quantity : 0;
+        if (previous && delta) trackItems(delta > 0 ? "add_to_cart" : "remove_from_cart",
+          [{ product: previous.product, quantity: Math.abs(delta) }]);
       },
 
       clearCart: () => {
@@ -147,6 +163,7 @@ export const useCartStore = create<CartStore>()(
     }),
     {
       name: "cart-storage",
+      skipHydration: true,
     }
   )
 );

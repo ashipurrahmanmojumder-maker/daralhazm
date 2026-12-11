@@ -4,7 +4,6 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   TrendingUp,
-  TrendingDown,
   Package,
   ShoppingCart,
   Users,
@@ -30,6 +29,8 @@ import { toast } from "sonner";
 // --- Types ---
 interface DashboardMetrics {
   totalRevenue: number;
+  averagePaidOrderValue?: number | null;
+  confirmedRefundAmount?: number | null;
   revenueGrowth: number;
   totalOrders: number;
   ordersGrowth: number;
@@ -105,11 +106,11 @@ export default function AdminDashboard() {
   // --- Stats Configuration ---
   const stats = [
     {
-      name: "Total Revenue",
+      name: "Confirmed Order Value",
       value: `AED ${metrics.totalRevenue?.toLocaleString() ?? "0"}`,
       change: metrics.revenueGrowth ?? 0,
       icon: DollarSign,
-      description: "vs last period",
+      description: "Paid orders · before partial refunds",
     },
     {
       name: "Total Orders",
@@ -135,6 +136,10 @@ export default function AdminDashboard() {
   ];
 
   const quickStats = [
+    { label: "Average paid order", value: metrics.averagePaidOrderValue == null ? "Unavailable" : `AED ${metrics.averagePaidOrderValue.toFixed(2)}`, icon: DollarSign },
+    { label: "Ledger-confirmed refunds", value: metrics.confirmedRefundAmount == null ? "Unavailable" : `AED ${metrics.confirmedRefundAmount.toFixed(2)}`, icon: DollarSign },
+    { label: "Returning customers", value: "Unavailable", icon: Users },
+    { label: "Paid coupon performance", value: "Unavailable", icon: ShoppingCart },
     {
       label: "Pending Orders",
       value: metrics.pendingOrders,
@@ -408,20 +413,7 @@ export default function AdminDashboard() {
                       <p className="font-medium text-foreground text-sm">
                         {product.revenue}
                       </p>
-                      <div
-                        className={`flex items-center justify-end text-xs ${
-                          product.growthPercent >= 0
-                            ? "text-primary"
-                            : "text-destructive"
-                        }`}
-                      >
-                        {product.growthPercent >= 0 ? (
-                          <TrendingUp className="w-3 h-3 mr-1" />
-                        ) : (
-                          <TrendingDown className="w-3 h-3 mr-1" />
-                        )}
-                        {Math.abs(product.growthPercent)}%
-                      </div>
+
                     </div>
                   </div>
                 ))}

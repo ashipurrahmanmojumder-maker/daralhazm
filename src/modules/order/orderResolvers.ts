@@ -13,6 +13,8 @@ import { getStripe, getStripeWebhookSecret } from "@/src/lib/stripe";
 import { checkoutExpiry, fulfillmentFilter, paymentLifecycleEnabled } from "@/src/lib/order-lifecycle";
 import { lockOrder, queueOrderEmail, releaseDurableOrder } from "@/src/lib/durable-order";
 import { after } from "next/server";
+import { paidPurchase } from "@/src/lib/analytics/purchase";
+import { checkoutDiscount, discountApplies } from "@/src/lib/discount-scope";
 const checkoutMaxAttempts = 3;
 
 function checkoutConflictCode(error: unknown) {
@@ -240,6 +242,10 @@ export const OrderResolvers = {
       }
     },
   },
+  Order: {
+    analyticsPurchase: (order: Parameters<typeof paidPurchase>[0]) =>
+      Array.isArray(order.items) ? paidPurchase(order) : null,
+  },
   Mutation: {
     createOrder: async (_: unknown, { input }: { input: CreateOrderInput }, context: { userId: string | null; emailLocale?: EmailLocale }) => retryCheckout(async () => {
       let orderId: string | undefined;
@@ -322,6 +328,8 @@ export const OrderResolvers = {
         let freeShipping = false;
         let couponId = null;
         let couponUsageLimit: number | null = null;
+        let couponUserLimit: number | null = null;
+        let newUsersOnly = false;
         let promotionId = null;
 
         if (couponCode) {
@@ -344,6 +352,12 @@ export const OrderResolvers = {
             });
 
             if (promotion) {
+              if ((promotion.scope === "PRODUCT" && (!promotion.products.length ||
+                  !discountApplies(dbProducts, { products: promotion.products }))) ||
+                  (promotion.scope === "CATEGORY" && (!promotion.categories.length ||
+                  !discountApplies(dbProducts, { categories: promotion.categories })))) {
+                throw new Error("Discount does not apply to this cart.");
+              }
               // Map Promotion to Coupon-like structure for the next steps
               coupon = {
                 id: promotion.id,
@@ -368,6 +382,13 @@ export const OrderResolvers = {
 
           if (!coupon || !coupon.isActive) {
             throw new Error(`Invalid or expired ${isPromotion ? "promotion" : "coupon"}`);
+          }
+
+          if (!isPromotion && (!discountApplies(dbProducts, {
+            products: coupon.applicableProducts, categories: coupon.applicableCategories,
+          }) || (coupon.applicableUsers?.length && (!userId || !coupon.applicableUsers.includes(userId))) ||
+            (coupon.newUsersOnly && !userId))) {
+            throw new Error("Discount does not apply to this cart.");
           }
 
           const now = new Date();
@@ -395,26 +416,16 @@ export const OrderResolvers = {
             throw new Error("Coupon usage limit reached");
           }
 
-          // Calculate Discount
-          if (coupon.discountType === "PERCENTAGE") {
-            discountAmount = (calculatedSubtotal * coupon.discountValue) / 100;
-            if (
-              coupon.maximumDiscount &&
-              discountAmount > coupon.maximumDiscount
-            ) {
-              discountAmount = coupon.maximumDiscount;
-            }
-          } else if (coupon.discountType === "FIXED_AMOUNT") {
-            discountAmount = coupon.discountValue;
-          } else if (coupon.discountType === "FREE_SHIPPING") {
-            freeShipping = true;
-          }
-
-          discountAmount = Math.min(discountAmount, calculatedSubtotal);
+          const discount = checkoutDiscount(calculatedSubtotal, coupon);
+          if (!discount) throw new Error("Discount does not apply to this cart.");
+          discountAmount = discount.amount;
+          freeShipping = discount.freeShipping;
 
           if (!isPromotion) {
             couponId = coupon.id;
             couponUsageLimit = coupon.usageLimit;
+            couponUserLimit = coupon.userUsageLimit;
+            newUsersOnly = coupon.newUsersOnly;
           }
         }
 
@@ -499,6 +510,18 @@ export const OrderResolvers = {
               data: { usageCount: { increment: 1 } },
             });
             if (consumed.count !== 1) throw new Error("Coupon expired or usage limit reached.");
+            if (newUsersOnly && await tx.order.count({ where: { userId, status: { not: "CANCELLED" } } })) {
+              throw new Error("Discount does not apply to this cart.");
+            }
+            if (couponUserLimit != null) {
+              const used = await tx.couponUsage.count({
+                where: { couponId, OR: [
+                  ...(userId ? [{ userId }] : []),
+                  { email: { equals: input.email.trim(), mode: "insensitive" } },
+                ] },
+              });
+              if (used >= couponUserLimit) throw new Error("Coupon expired or usage limit reached.");
+            }
           }
 
           // C. Create Order
@@ -517,8 +540,8 @@ export const OrderResolvers = {
                     couponId,
                     discountAmount,
                     orderAmount: finalTotal,
-                    userId,
-                    email: input.email,
+                    userId: userId ?? "guest",
+                    email: input.email.trim().toLowerCase(),
                   },
                 }
                 : undefined,
@@ -597,6 +620,7 @@ export const OrderResolvers = {
           if (error.message.endsWith("is unavailable") ||
             error.message === "Product price changed. Refresh your cart and try again." ||
             error.message === "Order total is outside the supported payment range." ||
+            error.message === "Discount does not apply to this cart." ||
             error.message === "Coupon expired or usage limit reached.") {
             throw new GraphQLError(error.message, { extensions: { code: "CHECKOUT_VALIDATION" } });
           }

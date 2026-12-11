@@ -265,17 +265,19 @@ export default function OrderDetails() {
   if (loading) return <OrderSkeleton />;
 
   if (error || !order) {
+    const temporarilyUnavailable = Boolean(error && !error.graphQLErrors.some(({ message }) => message === "Order not found"));
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-4">
         <div className="bg-destructive/10 p-4 rounded-full mb-4">
           <XCircle className="h-10 w-10 text-destructive" />
         </div>
         <h2 className="text-2xl font-bold text-foreground mb-2">
-          Order Not Found
+          {temporarilyUnavailable ? "Order details unavailable" : "Order Not Found"}
         </h2>
         <p className="text-muted-foreground mb-6">
-          The order you are looking for does not exist or has been removed.
+          {temporarilyUnavailable ? "Try loading this order again." : "The order could not be found."}
         </p>
+        {temporarilyUnavailable && <Button className="mb-3" onClick={() => void refetch().catch(() => undefined)}>Try again</Button>}
         <Button variant="outline" onClick={() => router.back()}>
           <ChevronLeft className="w-4 h-4 mr-2" /> Go Back
         </Button>
@@ -693,12 +695,12 @@ export default function OrderDetails() {
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-6 bg-muted border border-border rounded flex items-center justify-center">
                       <span className="text-[10px] font-bold text-muted-foreground">
-                        CARD
+                        {order.paymentMethod === "COD" ? "CASH" : "CARD"}
                       </span>
                     </div>
                     <div className="flex-1">
                       <p className="text-sm font-medium text-foreground">
-                        {order.paymentMethod}
+                        {order.paymentMethod === "COD" ? "Cash on delivery" : order.paymentMethod}
                       </p>
                       {order.cardLast4 && (
                         <p className="text-xs text-muted-foreground">

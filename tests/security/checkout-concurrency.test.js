@@ -1,6 +1,7 @@
 jest.mock("@/src/lib/db", () => ({ prisma: {
   order: { findUnique: jest.fn() }, product: { findMany: jest.fn() },
   paymentSetting: { findFirst: jest.fn() }, storeSettings: { findFirst: jest.fn() },
+  coupon: { findUnique: jest.fn() }, promotion: { findFirst: jest.fn() },
   $transaction: jest.fn(),
 } }));
 jest.mock("@/src/lib/stripe", () => ({
@@ -21,9 +22,9 @@ import { OrderResolvers } from "@/src/modules/order/orderResolvers";
 
 const keyA = "b61dc12f-96f0-46f1-a3ff-867e66b15c8e";
 const keyB = "426e1bc3-211a-477f-b76c-a9671eb4ab3a";
-function order(key) {
+function order(key, couponCode) {
   return OrderResolvers.Mutation.createOrder(null, { input: {
-    checkoutAttemptId: key, paymentMethod: "STRIPE",
+    checkoutAttemptId: key, paymentMethod: "STRIPE", couponCode, email: "fixture@example.com",
     items: [{ productId: "perfume", quantity: 1, price: 135 }],
   } }, { userId: "fixture-customer" });
 }
@@ -97,6 +98,21 @@ test("two simultaneous buyers with sufficient stock each commit one order and on
   expect(prisma.$transaction).toHaveBeenCalledTimes(3);
   expect(console.warn).toHaveBeenCalledWith("Checkout database conflict", { code: "P2034", attempt: 1 });
   expect(state()).toEqual({ stock: 0, orders: 2, reservations: 2 });
+});
+
+test("checkout rejects a coupon outside the server-side product scope before inventory writes", async () => {
+  prisma.coupon.findUnique.mockResolvedValue({
+    isActive: true, applicableProducts: ["different-product"], applicableCategories: [],
+  });
+  await expect(order(keyA, "RESTRICTED")).rejects.toThrow("Discount does not apply to this cart.");
+  expect(prisma.$transaction).not.toHaveBeenCalled();
+  expect(prisma.promotion.findFirst).not.toHaveBeenCalled();
+});
+
+test("checkout rejects category promotions against the authoritative product category", async () => {
+  prisma.promotion.findFirst.mockResolvedValue({ scope: "CATEGORY", categories: ["Different category"] });
+  await expect(order(keyA, "RESTRICTED")).rejects.toThrow("Discount does not apply to this cart.");
+  expect(prisma.$transaction).not.toHaveBeenCalled();
 });
 
 test("only one buyer gets the last unit and the other gets a visible inventory error", async () => {

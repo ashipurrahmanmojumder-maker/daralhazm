@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 import path from "path";
+import { confirmedOrder } from "@/src/lib/marketing/reporting";
 
 export async function GET(req: Request) {
   const actor = await getSessionUserId();
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   // Aggregate data
   const totalRevenueAgg = await prisma.order.aggregate({
     _sum: { totalAmount: true },
-    where: { createdAt: { gte: startDate, lt: endDate } },
+    where: { ...confirmedOrder, createdAt: { gte: startDate, lt: endDate } },
   });
   const totalRevenue = totalRevenueAgg._sum.totalAmount || 0;
 
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
     JOIN "Order" o ON o.id = i."orderId"
     JOIN "Product" p ON p.id = i."productId"
     WHERE o."createdAt" >= ${startDate} AND o."createdAt" < ${endDate}
+      AND o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
     GROUP BY p.id, p.name
     ORDER BY sales DESC, p.id
     LIMIT 20
@@ -57,10 +59,11 @@ export async function GET(req: Request) {
 
     const dayOrders = await prisma.order.findMany({
       where: { createdAt: { gte: day, lt: nextDay } },
-      select: { totalAmount: true },
+      select: { totalAmount: true, paymentStatus: true, status: true },
     });
 
-    const dayRevenue = dayOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+    const dayRevenue = dayOrders.reduce((sum, o) =>
+      o.paymentStatus === "PAID" && o.status !== "CANCELLED" ? sum + o.totalAmount : sum, 0);
     revenueTrend.push(dayRevenue);
     ordersPerDay.push(dayOrders.length);
     labels.push(day.toLocaleDateString());
@@ -130,7 +133,7 @@ export async function GET(req: Request) {
       doc.font("Poppins").text(value, 180, y);
       y += 20;
     };
-    addKPI("Total order value:", `AED ${totalRevenue.toFixed(2)}`);
+    addKPI("Confirmed order value:", `AED ${totalRevenue.toFixed(2)}`);
     addKPI("Total Orders:", ordersCount.toString());
     addKPI("Total Products:", productsCount.toString());
     addKPI("Total Customers:", customersCount.toString());
@@ -153,7 +156,7 @@ export async function GET(req: Request) {
       doc.text(labels.at(-1) ?? "", 415, top + height + 4, { width: 115, align: "right" });
       y += 154;
     };
-    drawChart("Order value (AED)", revenueTrend, "#286245");
+    drawChart("Confirmed order value (AED)", revenueTrend, "#286245");
     drawChart("Orders", ordersPerDay, "#aa8c52");
 
     // Top Products Table
