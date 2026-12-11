@@ -17,6 +17,7 @@ module.exports = {
       screens: {
         // This explicitly adds the print media query
         print: { raw: "print" },
+        "storefront-nav": "1360px",
         // You can now use className="print:hidden"
       },
       colors: {

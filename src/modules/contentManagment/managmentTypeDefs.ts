@@ -77,7 +77,7 @@ export const ManagementTypeDefs = gql`
 
   type Query {
     getHomePageContent: HomePageContent!
-    getCollectionContent: Collection!
+    getCollectionContent: Collection
   }
   type Mutation {
     updateHomePageContent(input: HomePageContentInput!): HomePageContent!

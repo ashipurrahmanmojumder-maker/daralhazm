@@ -1,8 +1,8 @@
 const dashboardPath = /^\/dashboard(?:\/(?:category|coupons|customers|hero|membership|promotions|themes|products(?:\/add)?|orders(?:\/[^/]+)?|sales(?:\/invoice\/[^/]+)?|settings(?:\/(?:admins|appearance|general|payments))?))?\/?$/;
-const storefrontPath = /^\/(?:about|account\/(?:orders|settings)|cart|checkout(?:\/success)?|contact|cookies|delivery|occasions|privacy|products(?:\/[^/]+)?|terms|track-order|wishlist)?\/?$/;
+const storefrontPath = /^\/(?:about|account(?:\/(?:orders|settings))?|cart|checkout(?:\/success)?|contact|cookies|delivery|occasions|privacy|products(?:\/[^/]+)?|terms|track-order|wishlist)?\/?$/;
 
 export function loginDestination(role: string, callbackUrl: unknown) {
-  const fallback = role === "ADMIN" ? "/dashboard" : "/account/settings";
+  const fallback = role === "ADMIN" ? "/dashboard" : "/account";
   if (typeof callbackUrl !== "string" || !callbackUrl.startsWith("/") || callbackUrl.startsWith("//")) return fallback;
   if (/[\\\u0000-\u0020\u007f]/.test(callbackUrl)) return fallback;
 

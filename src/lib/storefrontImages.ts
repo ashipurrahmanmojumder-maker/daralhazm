@@ -29,7 +29,7 @@ export function resolveStorefrontImage(
   return resolveLocalImage(asset.src, asset.fallbackSrc);
 }
 
-export function resolvePreviewProductImages(products: Product[]): Product[] {
+export function resolvePreviewProductImages<T extends Product>(products: T[]): T[] {
   return products.map((product) => {
     const safeSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(product.slug)
       ? product.slug

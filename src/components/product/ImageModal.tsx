@@ -1,54 +1,30 @@
-import { Product } from "@/src/types";
-import { motion, AnimatePresence } from "framer-motion";
+"use client";
+
+import { useLocale, useTranslations } from "@/src/i18n/client";
+
+
+import { useEffect, useRef } from "react";
 import Image from "next/image";
+import type { Product } from "@/src/types";
 import { productImageAlt } from "@/src/lib/product-media";
 
-interface ImageModalProps {
-  product: Product;
-  selectedImage: number;
-  isImageModalOpen: boolean;
-  setIsImageModalOpen: (isOpen: boolean) => void;
-}
+export default function ImageModal({ product, selectedImage, isImageModalOpen, setIsImageModalOpen }: {
+  product: Product; selectedImage: number; isImageModalOpen: boolean; setIsImageModalOpen: (open: boolean) => void;
+}) {
+  const t = useTranslations();
+  const ref = useRef<HTMLDialogElement>(null);
+  const locale = useLocale();
+  const image = product.images[selectedImage];
+  useEffect(() => {
+    const dialog = ref.current;
+    if (isImageModalOpen && dialog && !dialog.open) dialog.showModal();
+    if (!isImageModalOpen && dialog?.open) dialog.close();
+  }, [isImageModalOpen]);
 
-export default function ImageModal({
-  product,
-  selectedImage,
-  isImageModalOpen,
-  setIsImageModalOpen,
-}: ImageModalProps) {
-  return (
-    <AnimatePresence>
-      {isImageModalOpen && (
-        <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={() => setIsImageModalOpen(false)}
-        >
-          <motion.div
-            className="relative max-w-4xl max-h-[90vh] w-full h-full"
-            initial={{ scale: 0.8 }}
-            animate={{ scale: 1 }}
-            exit={{ scale: 0.8 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Image
-              src={product.images[selectedImage]?.url || "/placeholder.svg"}
-              alt={productImageAlt(product.images[selectedImage] ?? {}, "en", product.name)}
-              sizes="(max-width: 896px) 100vw, 896px"
-              fill
-              className="object-contain"
-            />
-            <button
-              onClick={() => setIsImageModalOpen(false)}
-              className="absolute top-4 right-4 w-10 h-10 bg-background/20 hover:bg-background/30 rounded-full flex items-center justify-center text-white"
-            >
-              ×
-            </button>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return <dialog ref={ref} aria-label={t("Enlarged product image")} onClose={() => setIsImageModalOpen(false)} className="w-[min(92vw,52rem)] max-w-none border border-perfume-sand bg-perfume-ivory p-2 text-perfume-green backdrop:bg-perfume-charcoal/85">
+    <div className="flex justify-end"><button type="button" autoFocus onClick={() => ref.current?.close()} className="min-h-11 px-3 text-sm font-semibold underline">{t("Close image")}</button></div>
+    {isImageModalOpen && image && <div className="relative h-[min(70vh,42rem)]">
+      <Image src={image.url} alt={productImageAlt(image, locale, product.name)} fill sizes="(max-width: 832px) 92vw, 832px" className="object-contain" />
+    </div>}
+  </dialog>;
 }

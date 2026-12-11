@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/src/i18n/client";
 import React, { useState } from "react";
 import { loadStripe } from "@stripe/stripe-js/pure";
 import {
@@ -30,7 +31,8 @@ export function StripePayment({
   onSuccess,
   onError,
 }: StripePaymentProps) {
-  if (!stripePromise) return <p role="status">Card payment is unavailable.</p>;
+  const t = useTranslations();
+  if (!stripePromise) return <p role="status">{t("Card payment is unavailable.")}</p>;
   const options = {
     clientSecret,
     appearance: {
@@ -61,6 +63,7 @@ function PaymentForm({
   onSuccess,
   onError,
 }: Omit<StripePaymentProps, "clientSecret">) {
+  const t = useTranslations();
   const stripe = useStripe();
   const elements = useElements();
   const [isLoading, setIsLoading] = useState(false);
@@ -108,9 +111,7 @@ function PaymentForm({
       {/* Header */}
       <div className="flex items-center space-x-2">
         <CreditCard className="w-5 h-5 text-primary " />
-        <h3 className="text-lg font-semibold text-foreground ">
-          Complete Your Payment
-        </h3>
+        <h3 className="text-lg font-semibold text-foreground ">{t("Complete Your Payment")}        </h3>
       </div>
 
       {/* Payment Form */}
@@ -123,7 +124,7 @@ function PaymentForm({
         <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
           <div className="flex items-center mb-2">
             <Shield className="w-5 h-5 text-green-600 mr-2" />
-            <span className="font-medium text-green-800">Secure Payment</span>
+            <span className="font-medium text-green-800">{t("Secure Payment")}</span>
           </div>
           <p className="text-green-700 text-sm">
             Your payment information is encrypted and secure. We never store
@@ -141,9 +142,7 @@ function PaymentForm({
         >
           {isLoading ? (
             <div className="flex items-center">
-              <Loader2 className="w-5 h-5 animate-spin mr-2" />
-              Processing Payment...
-            </div>
+              <Loader2 className="w-5 h-5 animate-spin mr-2" />{t("Processing Payment...")}            </div>
           ) : (
             `Complete Payment • ${amountLabel}`
           )}

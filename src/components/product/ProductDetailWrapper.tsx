@@ -1,19 +1,8 @@
 "use client";
-import dynamic from "next/dynamic";
 
-const ProductDetail = dynamic(() => import("./ProductDetail"), {
-  loading: () => <div>Loading...</div>,
-  ssr: false,
-});
+import ProductDetail from "./ProductDetail";
+import type { CatalogProduct } from "@/src/lib/product-experience";
 
-interface ProductDetailWrapperProps {
-  slug: {
-    slug: string;
-  };
-}
-
-export default function ProductDetailWrapper({
-  slug,
-}: ProductDetailWrapperProps) {
-  return <ProductDetail slug={slug} />;
+export default function ProductDetailWrapper(props: { slug: string; initialProduct?: CatalogProduct; fixture?: CatalogProduct; fixtures?: CatalogProduct[] }) {
+  return <ProductDetail {...props} />;
 }

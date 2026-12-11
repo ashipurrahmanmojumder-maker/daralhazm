@@ -33,7 +33,7 @@ export interface Product {
   seoKeywords?: string[];
   status?: "draft" | "active" | "archived";
   Review: Review[];
-  variantOptions?: string[]; // e.g., Size, Color
+  variantOptions?: { id: string; name: string; values: string[] }[];
   sku: string;
   hasVariants: boolean;
   selectedVariants: Record<string, string>;

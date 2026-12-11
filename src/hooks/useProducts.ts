@@ -43,7 +43,7 @@ export function useProducts(
   });
 }
 
-export function useProduct(slug: string, selectedFields: string[] = []) {
+export function useProduct(slug: string, selectedFields: string[] = [], enabled = true) {
   return useQuery({
     queryKey: ["product", slug, selectedFields],
     queryFn: async (): Promise<Product | null> => {
@@ -86,7 +86,7 @@ export function useProduct(slug: string, selectedFields: string[] = []) {
 
       return data?.productBySlug || null;
     },
-    enabled: !!slug,
+    enabled: enabled && !!slug,
   });
 }
 export function useFeaturedProducts(selectedFields: string[] = []) {

@@ -1,5 +1,7 @@
+"use client";
+
+import { useTranslations } from "@/src/i18n/client";
 import { Product } from "@/src/types";
-import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, Leaf, Truck, Star } from "lucide-react";
 import DescriptionTab from "./Tabs/DescriptionTab";
 import CareTab from "./Tabs/CareTab";
@@ -33,45 +35,42 @@ export default function ProductTabs({
   handleSubmit,
   user,
 }: ProductTabsProps) {
+  const t = useTranslations();
   const tabs = [
     { id: "description", label: "Description", icon: MessageCircle },
     { id: "care", label: "Care Instructions", icon: Leaf },
     { id: "delivery", label: "Delivery Info", icon: Truck },
     {
       id: "reviews",
-      label: `Reviews (${product.Review?.length || 0})`,
+      label: `${t("Reviews")} (${product.Review?.length || 0})`,
       icon: Star,
     },
   ];
 
   return (
-    <motion.div
-      className="sm:mt-16 mt-4"
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, delay: 0.6 }}
-    >
+    <div className="mt-10 border-t border-perfume-sand">
       <div className="">
-        <nav className="flex space-x-8 overflow-x-auto">
+        <nav className="flex flex-wrap gap-x-6" aria-label={t("Product information")}>
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors whitespace-nowrap flex items-center ${
+              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors whitespace-nowrap flex items-center gap-2 focus-visible:outline focus-visible:outline-2 ${
                 activeTab === tab.id
                   ? "border-luxury-500 text-primary "
                   : "border-transparent text-muted-foreground hover:text-foreground "
               }`}
             >
-              <tab.icon className="w-4 h-4 mr-2" />
-              {tab.label}
+              <tab.icon className="w-4 h-4" aria-hidden="true" />
+              {t(tab.label)}
             </button>
           ))}
         </nav>
       </div>
 
       <div className="py-8">
-        <AnimatePresence mode="wait">
           {activeTab === "description" && <DescriptionTab product={product} />}
 
           {activeTab === "care" && <CareTab product={product} />}
@@ -91,8 +90,7 @@ export default function ProductTabs({
               user={user}
             />
           )}
-        </AnimatePresence>
       </div>
-    </motion.div>
+    </div>
   );
 }

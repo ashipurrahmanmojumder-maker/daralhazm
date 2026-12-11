@@ -47,7 +47,7 @@ export const settingTypeDefs = gql`
     deliveryFlatRate: Float!
     freeShippingThreshold: Float # Nullable because it might be disabled
     # Granular Rates (The JSON field)
-    deliveryEmirates: DeliveryEmirates!
+    deliveryEmirates: DeliveryEmirates
     codFee: Float!
 
     isExpressEnabled: Boolean!

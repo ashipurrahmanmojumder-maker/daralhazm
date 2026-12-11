@@ -1,10 +1,11 @@
 "use client";
 
+import { trackItems } from "@/src/lib/analytics/browser";
 import { useState, useCallback, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@apollo/client";
-import { useRouter } from "next/navigation";
+import { useLocaleRouter as useRouter } from "@/src/i18n/client";
 import { toast } from "sonner";
 import { useCartStore } from "../store/cartStore";
 import { CREATE_ORDER } from "../modules/order/operations";
@@ -36,6 +37,7 @@ async function checkoutAttemptId(input: string) {
 export function useCheckout(userId?: string) {
   const [currentStep, setCurrentStep] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState("");
   const [clientSecret] = useState<string | null>(null);
   const submitting = useRef(false);
@@ -48,7 +50,7 @@ export function useCheckout(userId?: string) {
   const [createOrder] = useMutation(CREATE_ORDER);
 
   // Fetch store settings for fee configuration
-  const { data: settingsData } = useQuery(GET_STORE_SETTINGS);
+  const { data: settingsData, loading: settingsLoading, error: settingsError, refetch: refetchSettings } = useQuery(GET_STORE_SETTINGS);
   const settings = settingsData?.getStoreSettings;
 
   const form = useForm<CheckoutFormData>({
@@ -120,11 +122,13 @@ export function useCheckout(userId?: string) {
     async (data: CheckoutFormData) => {
       if (submitting.current) return;
       if (items.some((item) => item.product.id.startsWith("preview-"))) {
-        toast.error("Development preview items cannot be checked out.");
+        setSubmitError("Development preview items cannot be checked out.");
         return;
       }
 
+      trackItems("add_payment_info", items, { payment_type: data.paymentMethod });
       submitting.current = true;
+      setSubmitError(null);
       setIsProcessing(true);
 
       try {
@@ -216,32 +220,16 @@ export function useCheckout(userId?: string) {
         }
         // 4 Redirect user to Stripe Checkout
         window.location.href = checkoutUrl;
-      } catch (error: any) {
-        // Handle specific error types
-        if (error.message?.includes("Invalid coupon")) {
-          toast.error(
-            "The coupon code is invalid or has expired. Please try again."
-          );
-        } else if (error.message?.includes("Minimum order amount")) {
-          toast.error(
-            "Your order doesn't meet the minimum amount requirement for this coupon."
-          );
-        } else if (error.message?.includes("usage limit")) {
-          toast.error("This coupon has reached its usage limit.");
-        } else if (error.message?.includes("Stripe")) {
-          toast.error(
-            "Payment processing failed. Please try again or use a different payment method."
-          );
-        } else if (
-          error.message?.includes("network") ||
-          error.message?.includes("fetch")
-        ) {
-          toast.error(
-            "Network error. Please check your connection and try again."
-          );
-        } else {
-          toast.error(error.message || "Checkout failed. Please try again.");
-        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : "";
+        const friendly = /stock|refresh your cart/i.test(message)
+          ? "An item's availability or price changed. Review your shopping bag."
+          : /Stripe/i.test(message)
+            ? "Card checkout could not start. Try again with the same order details."
+            : /coupon/i.test(message)
+              ? "The promo code could not be applied. Review the code and try again."
+              : "Checkout could not complete. Check your details and try again.";
+        setSubmitError(friendly);
       } finally {
         submitting.current = false;
         setIsProcessing(false);
@@ -251,8 +239,9 @@ export function useCheckout(userId?: string) {
   );
 
   const nextStep = useCallback(() => {
+    if (currentStep === 2) trackItems("add_shipping_info", items, { shipping_tier: deliveryType });
     setCurrentStep((prev) => Math.min(prev + 1, 3));
-  }, []);
+  }, [currentStep, deliveryType, items]);
 
   const prevStep = useCallback(() => {
     setCurrentStep((prev) => Math.max(prev - 1, 1));
@@ -262,12 +251,16 @@ export function useCheckout(userId?: string) {
     form,
     currentStep,
     isProcessing,
+    submitError,
     orderId,
     clientSecret,
     calculateTotals,
     handleSubmit,
     nextStep,
     prevStep,
-    settings, // Expose settings for UI
+    settings,
+    settingsLoading,
+    settingsError,
+    refetchSettings,
   };
 }

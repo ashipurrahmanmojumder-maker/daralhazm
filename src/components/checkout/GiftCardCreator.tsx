@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/src/i18n/client";
 import { useEffect } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, Gift } from "lucide-react";
@@ -31,6 +32,7 @@ const THEMES = [
 ];
 
 export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCreatorProps) {
+  const t = useTranslations();
     const { register, watch, setValue } = form;
 
     // Watch values for preview
@@ -53,14 +55,12 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
             <Dialog.Portal>
                 <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[999]" />
                 <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-5xl h-[90vh] bg-background rounded-xl shadow-2xl z-[1000] overflow-hidden flex flex-col md:flex-row border border-border outline-none">
-                    <Dialog.Title className="sr-only">Gift Card Creator</Dialog.Title>
+                    <Dialog.Title className="sr-only">{t("Gift Card Creator")}</Dialog.Title>
 
                     {/* Header (Mobile only) */}
                     <div className="md:hidden p-4 border-b border-border flex justify-between items-center bg-card">
                         <h2 className="font-cormorant text-xl font-bold flex items-center gap-2">
-                            <Gift className="w-5 h-5 text-primary" />
-                            Gift Card Creator
-                        </h2>
+                            <Gift className="w-5 h-5 text-primary" />{t("Gift Card Creator")}                        </h2>
                         <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
                             <X className="w-6 h-6" />
                         </button>
@@ -71,7 +71,7 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                         <div className="hidden md:flex justify-between items-center mb-8">
                             <div className="flex items-center gap-2 text-primary">
                                 <Gift className="w-5 h-5" />
-                                <span className="font-cormorant font-bold text-xl text-foreground">Luxury Gift Card Creator</span>
+                                <span className="font-cormorant font-bold text-xl text-foreground">{t("Luxury Gift Card Creator")}</span>
                             </div>
                             <button onClick={onClose} className="p-2 hover:bg-muted rounded-full transition-colors">
                                 <X className="w-5 h-5 text-muted-foreground" />
@@ -81,7 +81,7 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                         <div className="space-y-6">
                             {/* Size Selection */}
                             <div>
-                                <label className="block text-sm font-medium text-muted-foreground mb-3">Card Size</label>
+                                <label className="block text-sm font-medium text-muted-foreground mb-3">{t("Card Size")}</label>
                                 <div className="grid grid-cols-3 gap-3">
                                     {SIZES.map((s) => (
                                         <label
@@ -105,7 +105,7 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
 
                             {/* Theme Selection */}
                             <div>
-                                <label className="block text-sm font-medium text-muted-foreground mb-3">Color Theme</label>
+                                <label className="block text-sm font-medium text-muted-foreground mb-3">{t("Color Theme")}</label>
                                 <div className="grid grid-cols-2 gap-3">
                                     {THEMES.map((t) => (
                                         <label
@@ -130,7 +130,7 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                             {/* Fields */}
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-muted-foreground mb-1">Recipient Name</label>
+                                    <label className="block text-sm font-medium text-muted-foreground mb-1">{t("Recipient Name")}</label>
                                     <input
                                         {...register("giftRecipient")}
                                         placeholder="e.g. Sarah Johnson"
@@ -140,7 +140,7 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-muted-foreground mb-1">Sender Name</label>
+                                    <label className="block text-sm font-medium text-muted-foreground mb-1">{t("Sender Name")}</label>
                                     <input
                                         {...register("giftSender")}
                                         placeholder="e.g. Michael Chen"
@@ -149,7 +149,7 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-muted-foreground mb-1">Personal Message</label>
+                                    <label className="block text-sm font-medium text-muted-foreground mb-1">{t("Personal Message")}</label>
                                     <div className="relative">
                                         <textarea
                                             {...register("giftMessage")}
@@ -166,16 +166,14 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                             </div>
 
                             <div className="pt-4">
-                                <Button onClick={onClose} className="w-full py-6 font-cormorant text-lg">
-                                    Save Gift Card
-                                </Button>
+                                <Button onClick={onClose} className="w-full py-6 font-cormorant text-lg">{t("Save Gift Card")}                                </Button>
                             </div>
                         </div>
                     </div>
 
                     {/* Right Panel - Live Preview */}
                     <div className="w-full md:w-1/2 bg-muted/30 p-8 flex flex-col items-center justify-center border-l border-border relative">
-                        <div className="absolute top-6 left-6 font-cormorant font-bold text-lg text-foreground">Live Preview</div>
+                        <div className="absolute top-6 left-6 font-cormorant font-bold text-lg text-foreground">{t("Live Preview")}</div>
 
                         {/* The Card */}
                         <motion.div
@@ -200,20 +198,20 @@ export function GiftCardCreator({ isOpen, onClose, form, settings }: GiftCardCre
                                 Luxury Gift Card
                             </h3>
 
-                            <p className="font-serif italic opacity-70 mb-6 text-sm">{settings?.storeName || "Chocolate & Flowers Boutique"}</p>
+                            <p className="font-serif italic opacity-70 mb-6 text-sm">{settings?.storeName || "DAR AL-HAZM PERFUME"}</p>
 
                             {/* Divider */}
                             <div className={`w-16 h-px mb-8 opacity-50 ${theme === 'Rich' ? 'bg-[#cda45e]' : 'bg-current'}`}></div>
 
-                            <div className="mb-2 font-serif text-sm opacity-60">To</div>
-                            <div className="font-cormorant text-2xl font-bold mb-6">{recipient || "Recipient Name"}</div>
+                            <div className="mb-2 font-serif text-sm opacity-60">{t("To")}</div>
+                            <div className="font-cormorant text-2xl font-bold mb-6">{recipient || t("Recipient Name")}</div>
 
                             <p className="font-sans text-sm leading-relaxed opacity-90 mb-8 max-w-[80%] break-words">
                                 "{message || "May this gift bring joy to your special day."}"
                             </p>
 
-                            <div className="mb-2 font-serif text-sm opacity-60">From</div>
-                            <div className="font-cormorant text-xl font-bold mb-12">{sender || "Sender Name"}</div>
+                            <div className="mb-2 font-serif text-sm opacity-60">{t("From")}</div>
+                            <div className="font-cormorant text-xl font-bold mb-12">{sender || t("Sender Name")}</div>
 
                             {/* Footer on Card */}
                             <div className="mt-auto opacity-50 text-[10px] tracking-widest uppercase">

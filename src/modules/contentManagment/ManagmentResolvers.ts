@@ -90,11 +90,8 @@ export const ManagementResolvers = {
     },
     getCollectionContent: async () => {
       try {
-        return await readCatalog(catalogKeys.collection, 120, async () =>
-          await prisma.collection.findFirst() ?? {
-            collectionTitle: "No content",
-            collectionDesc: "No content",
-          });
+        const collection = await readCatalog(catalogKeys.collection, 120, () => prisma.collection.findFirst());
+        return collection?.id ? collection : null;
       } catch (error: any) {
         throw new Error(error.message || "Failed to fetch collection content");
       }

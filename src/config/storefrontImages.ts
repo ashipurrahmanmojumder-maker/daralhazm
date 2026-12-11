@@ -19,8 +19,8 @@ export const storefrontImages = {
     desktop: imageAsset(
       "/images/hero/hero-desktop.webp",
       "/images/hero/hero-desktop-placeholder.svg",
-      1920,
-      1080,
+      1536,
+      1024,
       "Desktop perfume campaign photography"
     ),
     mobile: imageAsset(
@@ -34,38 +34,38 @@ export const storefrontImages = {
   products: {
     directory: "/images/products",
     extension: "webp",
-    width: 1200,
-    height: 1500,
+    width: 840,
+    height: 1050,
     fallbackSrc: "/images/perfume-editorial.svg",
     purpose: "Product photograph named after the product slug",
   },
   categories: {
     perfumes: imageAsset(
-      "/images/categories/perfumes.webp",
+      "/images/categories/perfumes-study.webp",
       "/images/perfume-editorial.svg",
-      800,
-      1000,
+      640,
+      704,
       "Perfume category still life"
     ),
     oudAttar: imageAsset(
       "/images/categories/oud-attar.webp",
       "/images/oud-bottle.svg",
-      800,
-      1000,
+      640,
+      704,
       "Oud and attar category still life"
     ),
     bakhoor: imageAsset(
-      "/images/categories/bakhoor.webp",
+      "/images/categories/bakhoor-study.webp",
       "/images/bakhoor.svg",
-      800,
-      1000,
+      640,
+      704,
       "Bakhoor category still life"
     ),
     giftSets: imageAsset(
       "/images/categories/gift-sets.webp",
       "/images/gift-set.svg",
-      800,
-      1000,
+      640,
+      704,
       "Luxury gift set still life"
     ),
   },
@@ -82,8 +82,8 @@ export const storefrontImages = {
     brandStory: imageAsset(
       "/images/editorial/fragrance-craft.webp",
       "/images/oud-bottle.svg",
-      1600,
       1200,
+      800,
       "Arabian fragrance craft editorial still life"
     ),
   },

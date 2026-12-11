@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "@/src/i18n/client";
 import * as React from "react";
 import { cn } from "../../lib/utils";
 
@@ -8,11 +11,15 @@ export interface InputProps
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, label, error, ...props }, ref) => {
+  ({ className, type, label, error, id, ...props }, ref) => {
+    const t = useTranslations();
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
+    const describedBy = [props["aria-describedby"], error && inputId + "-error"].filter(Boolean).join(" ") || undefined;
     return (
       <div className="w-full">
         {label && (
-          <label className="block text-sm font-medium text-foreground  mb-2">
+          <label htmlFor={inputId} className="block text-sm font-medium text-foreground  mb-2">
             {label}
           </label>
         )}
@@ -25,8 +32,11 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
           ref={ref}
           {...props}
+          id={inputId}
+          aria-invalid={error ? true : props["aria-invalid"]}
+          aria-describedby={describedBy}
         />
-        {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+        {error && <p id={inputId + "-error"} className="mt-2 text-sm text-destructive">{t(error)}</p>}
       </div>
     );
   }

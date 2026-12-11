@@ -1,7 +1,10 @@
+"use client";
+
+import { useTranslations } from "@/src/i18n/client";
 import { Product } from "@/src/types";
 import { motion } from "framer-motion";
 import { Star, CheckCircle, User, Lock } from "lucide-react";
-import Link from "next/link";
+import Link from "@/src/i18n/client";
 import Button from "../../ui/button";
 import { formatTimestamp } from "@/src/lib/utils";
 
@@ -28,6 +31,7 @@ export default function ReviewsTab({
   handleSubmit,
   user,
 }: ReviewsTabProps) {
+  const t = useTranslations();
   const reviews = product.Review || [];
   const totalReviews = reviews.length;
 
@@ -56,9 +60,7 @@ export default function ReviewsTab({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
           {/* Left: Big Score */}
           <div className="text-center md:text-left md:border-r border-border md:pr-10">
-            <h3 className="font-cormorant text-2xl font-bold text-foreground mb-2">
-              Customer Rating
-            </h3>
+            <h3 className="font-cormorant text-2xl font-bold text-foreground mb-2">{t("Customer Rating")}            </h3>
             <div className="flex items-baseline justify-center md:justify-start gap-3 mb-2">
               <span className="text-6xl font-bold text-foreground font-cormorant">
                 {averageRating.toFixed(1)}
@@ -79,7 +81,7 @@ export default function ReviewsTab({
             </div>
             <p className="text-sm text-muted-foreground">
               Based on {totalReviews}{" "}
-              {totalReviews === 1 ? "review" : "reviews"}
+              {totalReviews === 1 ? "review" : t("reviews")}
             </p>
           </div>
 
@@ -113,9 +115,7 @@ export default function ReviewsTab({
         {/* Left Column: Reviews List (Takes 2/3 space) */}
         <div className="lg:col-span-2 space-y-10">
           <div className="flex items-center justify-between border-b border-border pb-4">
-            <h3 className="font-cormorant text-2xl font-bold text-foreground">
-              Recent Reviews
-            </h3>
+            <h3 className="font-cormorant text-2xl font-bold text-foreground">{t("Recent Reviews")}            </h3>
             {/* Optional Sort Dropdown could go here */}
           </div>
 
@@ -142,8 +142,7 @@ export default function ReviewsTab({
                         {review.user?.firstName} {review.user?.lastName}
                         {review.user?.emailVerified && (
                           <span className="inline-flex items-center gap-1 bg-green-50 text-green-700 text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold border border-green-100">
-                            <CheckCircle className="w-3 h-3" /> Verified
-                          </span>
+                            <CheckCircle className="w-3 h-3" /> {t("Email verified")}                          </span>
                         )}
                       </h4>
                       <span className="text-xs text-muted-foreground mt-1 sm:mt-0">
@@ -174,9 +173,7 @@ export default function ReviewsTab({
           ) : (
             <div className="text-center py-12 bg-card rounded-xl border border-dashed border-border">
               <Star className="w-10 h-10 text-foreground mx-auto mb-3 opacity-50" />
-              <p className="text-muted-foreground font-medium">
-                No reviews yet. Be the first to share your experience.
-              </p>
+              <p className="text-muted-foreground font-medium">{t("No reviews yet. Be the first to share your experience.")}              </p>
             </div>
           )}
         </div>
@@ -184,9 +181,7 @@ export default function ReviewsTab({
         {/* Right Column: Write Review Form (Sticky) */}
         <div className="lg:col-span-1">
           <div className="sticky top-24">
-            <h3 className="font-cormorant text-2xl font-bold text-foreground mb-6">
-              Share Your Experience
-            </h3>
+            <h3 className="font-cormorant text-2xl font-bold text-foreground mb-6">{t("Share Your Experience")}            </h3>
 
             {user ? (
               <form
@@ -195,9 +190,7 @@ export default function ReviewsTab({
               >
                 {/* Rating Input */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest text-foreground mb-3">
-                    Your Rating
-                  </label>
+                  <label className="block text-xs font-bold uppercase tracking-widest text-foreground mb-3">{t("Your Rating")}                  </label>
                   <div className="flex items-center gap-1">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
@@ -235,15 +228,13 @@ export default function ReviewsTab({
 
                 {/* Comment Input */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">
-                    Your Review
-                  </label>
+                  <label className="block text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">{t("Your Review")}                  </label>
                   <textarea
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     rows={5}
                     className="w-full bg-background border border-border rounded-lg p-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all resize-none"
-                    placeholder="Tell us what you liked or what we can improve..."
+                    placeholder={t("Tell us what you liked or what we can improve...")}
                   />
                 </div>
 
@@ -252,9 +243,7 @@ export default function ReviewsTab({
                   size="lg"
                   variant="luxury"
                   className="w-full"
-                >
-                  Submit Review
-                </Button>
+                >{t("Submit Review")}                </Button>
               </form>
             ) : (
               <div className="bg-card text-center p-8 rounded-xl shadow-lg border border-border relative overflow-hidden group">
@@ -262,20 +251,13 @@ export default function ReviewsTab({
                 <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-3xl -mr-16 -mt-16 transition-all group-hover:bg-primary/20"></div>
 
                 <Lock className="w-8 h-8 text-primary mx-auto mb-4" />
-                <h4 className="font-cormorant text-xl font-bold text-foreground mb-2">
-                  Verified Reviews Only
-                </h4>
-                <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-                  To ensure authenticity, please sign in to leave a review for
-                  this product.
-                </p>
+                <h4 className="font-cormorant text-xl font-bold text-foreground mb-2">{t("Customer reviews")}                </h4>
+                <p className="text-muted-foreground text-sm mb-6 leading-relaxed">{t("To ensure authenticity, please sign in to leave a review for this product.")}                </p>
                 <Link href={`/auth/login?callbackUrl=${encodeURIComponent(`/products/${encodeURIComponent(product.slug)}`)}`}>
                   <Button
                     variant="outline"
                     className="w-full border-border text-foreground hover:bg-accent hover:text-accent-foreground"
-                  >
-                    Login to Write
-                  </Button>
+                  >{t("Login to Write")}                  </Button>
                 </Link>
               </div>
             )}

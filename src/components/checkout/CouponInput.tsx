@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "@/src/i18n/client";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Tag, X, CheckCircle } from "lucide-react";
@@ -10,6 +11,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { toast } from "sonner";
 
 export function CouponInput() {
+  const t = useTranslations();
   const [couponCode, setCouponCode] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -60,14 +62,14 @@ export function CouponInput() {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center">
           <Tag className="w-5 h-5 text-primary  mr-2" />
-          <h3 className="font-medium text-foreground ">Promo Code</h3>
+          <h3 className="font-medium text-foreground ">{t("Promo Code")}</h3>
         </div>
         {!appliedCoupon && (
           <button
             onClick={() => setIsExpanded(!isExpanded)}
             className="text-sm text-primary hover:text-luxury-700 font-medium"
           >
-            {isExpanded ? "Cancel" : "Have a code?"}
+            {isExpanded ? t("Cancel") : "Have a code?"}
           </button>
         )}
       </div>
@@ -83,8 +85,7 @@ export function CouponInput() {
             <CheckCircle className="w-5 h-5 text-green-600 mr-2" />
             <div>
               <p className="font-medium text-green-800">
-                {appliedCoupon.code} Applied
-              </p>
+                {appliedCoupon.code} {t("Applied")}              </p>
               <p className="text-sm text-green-600">
                 {appliedCoupon.discountType === "PERCENTAGE"
                   ? `${appliedCoupon.discountValue}% off`
@@ -112,7 +113,7 @@ export function CouponInput() {
           <div className="flex space-x-2">
             <input
               type="text"
-              placeholder="Enter promo code"
+              placeholder={t("Enter promo code")}
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
               className="flex-1 px-3 py-2 border border-border  rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent text-sm"
@@ -124,7 +125,7 @@ export function CouponInput() {
               size="sm"
               variant="luxury"
             >
-              {isValidating ? "..." : "Apply"}
+              {isValidating ? "..." : t("Apply")}
             </Button>
           </div>
           <div className="text-xs text-muted-foreground">
@@ -141,7 +142,7 @@ export function CouponInput() {
           transition={{ duration: 0.2, delay: 0.1 }}
         >
           <div className="flex justify-between items-center text-sm">
-            <span className="text-luxury-700">Discount Applied:</span>
+            <span className="text-luxury-700">{t("Discount Applied:")}</span>
             <span className="font-medium text-luxury-800">
               -AED {couponDiscount.toFixed(2)}
             </span>

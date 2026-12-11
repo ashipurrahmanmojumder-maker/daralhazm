@@ -3,7 +3,7 @@ export const maxProductImages = 10;
 type ImageReference = { publicId: string; url: string };
 
 export function productImageAlt(image: { altEn?: string | null; altAr?: string | null }, locale: "en" | "ar", fallback: string) {
-  return (locale === "ar" ? image.altAr : image.altEn)?.trim() || fallback;
+  return (locale === "ar" ? image.altAr?.trim() || image.altEn?.trim() : image.altEn?.trim()) || fallback;
 }
 
 export function productGalleryError(images: readonly ImageReference[], featuredImage?: number) {

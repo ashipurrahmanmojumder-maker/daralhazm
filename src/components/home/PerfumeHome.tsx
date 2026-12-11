@@ -1,281 +1,127 @@
-import Image, { getImageProps } from "next/image";
-import Link from "next/link";
+import AnalyticsView from "@/src/components/layout/AnalyticsView";
+import { translator } from "@/src/i18n/messages";
+import type { Locale } from "@/src/i18n/locale";
+import Image from "next/image";
+import Link from "@/src/i18n/client";
 import { ArrowRight, Gift, PackageCheck, ShieldCheck } from "lucide-react";
 import type { Product } from "@/src/types";
 import ProductCard from "@/src/components/product/ProductCard";
 import { perfumeCategories, fragranceFamilies } from "@/src/data/perfumePreview";
 import { storefrontImages } from "@/src/config/storefrontImages";
 import { resolveStorefrontImage } from "@/src/lib/storefrontImages";
+import styles from "./PerfumeHome.module.css";
 
-export default function PerfumeHome({
-  products,
-  preview,
-}: {
-  products: Product[];
-  preview: boolean;
-}) {
+const collectionNotes = [
+  "Explore the perfume collection.",
+  "Discover oud fragrances and traditional perfume oils.",
+  "Explore bakhoor for scenting a space.",
+  "Find fragrances to give.",
+];
+
+const serviceLinks = [
+  { icon: PackageCheck, title: "Delivery in the UAE", text: "See delivery information and available options.", href: "/delivery" },
+  { icon: ShieldCheck, title: "Payment options", text: "Available payment methods are shown at checkout.", href: "/products" },
+  { icon: Gift, title: "Help choosing a gift", text: "Contact us for help with products or orders.", href: "/contact" },
+];
+
+export default function PerfumeHome({ products, preview, locale }: { products: Product[]; preview: boolean; locale: Locale }) {
+  const t = translator(locale);
   const featured = products.filter((product) => product.featured).slice(0, 4);
-  const arrivals = products.slice(4, 8);
-  const desktopHero = resolveStorefrontImage(storefrontImages.hero.desktop);
-  const mobileHero = resolveStorefrontImage(storefrontImages.hero.mobile);
-  const signatureImage = resolveStorefrontImage(
-    storefrontImages.collections.signature
-  );
-  const brandStoryImage = resolveStorefrontImage(
-    storefrontImages.editorial.brandStory
-  );
-  const desktopHeroProps = getImageProps({
-    src: desktopHero.src,
-    alt: "",
-    width: storefrontImages.hero.desktop.width,
-    height: storefrontImages.hero.desktop.height,
-    sizes: "(max-width: 1023px) 100vw, 50vw",
-    unoptimized: desktopHero.src.endsWith(".svg"),
-  }).props;
-  const mobileHeroProps = getImageProps({
-    src: mobileHero.src,
-    alt: "",
-    width: storefrontImages.hero.mobile.width,
-    height: storefrontImages.hero.mobile.height,
-    sizes: "100vw",
-    unoptimized: mobileHero.src.endsWith(".svg"),
-  }).props;
+  const selection = featured.length ? featured : products.slice(0, 4);
+  const hero = resolveStorefrontImage(storefrontImages.hero.desktop);
+  const story = resolveStorefrontImage(storefrontImages.editorial.brandStory);
 
   return (
-    <div className="bg-perfume-ivory text-perfume-charcoal">
-      {preview && (
-        <div className="whitespace-nowrap border-b border-perfume-sand bg-perfume-ivoryDeep px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-[0.08em] text-perfume-green">
-          Development preview · fictional items · not for sale
-        </div>
-      )}
+    <div className={styles.home}>
+      {preview && <p className={styles.preview}>{t("Development preview · Fictional products · Not for sale")}</p>}
 
-      <section
-        className="relative grid overflow-hidden bg-perfume-green text-perfume-ivory lg:min-h-[min(76svh,850px)] lg:grid-cols-2"
-        aria-labelledby="hero-heading"
-      >
-        <div className="absolute inset-x-0 bottom-0 z-10 order-2 flex items-end bg-gradient-to-t from-perfume-darkGreen via-perfume-darkGreen/90 to-perfume-darkGreen/0 px-5 pb-6 pt-32 sm:px-10 sm:pb-10 sm:pt-40 lg:relative lg:inset-auto lg:order-1 lg:items-center lg:bg-none lg:px-[clamp(2.5rem,8vw,8rem)] lg:py-20">
-          <div className="mx-auto w-full max-w-[620px]">
-            <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.2em] text-perfume-goldLight sm:mb-5 sm:text-xs sm:tracking-[0.24em]">
-              The Arabian fragrance house
-            </p>
-            <h1
-              id="hero-heading"
-              className="max-w-[13ch] font-cormorant text-[clamp(2.8rem,10vw,4.3rem)] leading-[0.88] tracking-[-0.035em] sm:text-[clamp(3.2rem,7.2vw,7.4rem)] sm:leading-[0.9]"
-            >
-              The Essence of Elegance.
-            </h1>
-            <p className="mt-3 max-w-md text-[13px] leading-5 text-perfume-ivory/80 sm:mt-8 sm:text-base sm:leading-7">
-              Discover the timeless art of Arabian fragrance.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-4 sm:mt-10">
-              <Link
-                href="/products"
-                className="inline-flex min-h-12 items-center justify-center border border-perfume-gold bg-perfume-gold px-6 text-[10px] font-bold uppercase tracking-[0.16em] text-perfume-darkGreen transition-colors hover:bg-transparent hover:text-perfume-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-perfume-goldLight sm:px-8 sm:text-xs"
-              >
-                Explore the Collection
-              </Link>
-              <Link
-                href="/about"
-                className="hidden min-h-11 items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-perfume-ivory transition-colors hover:text-perfume-goldLight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-perfume-goldLight sm:inline-flex sm:text-xs"
-              >
-                Discover our story <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
+      <section className={styles.hero} aria-labelledby="hero-heading">
+        <div className={styles.heroCopy}>
+          <p className={styles.kicker} lang="en" dir="ltr" translate="no">Dar Al-Hazm Perfume</p>
+          <h1 id="hero-heading" className={styles.display}>{locale === "ar" ? t("The art of Arabian scent") : <>The art of<br />Arabian scent.</>}</h1>
+          <p className={styles.heroText}>{t("Discover perfume, oud, attar and bakhoor through the traditions of Arabian fragrance.")}</p>
+          <div className={styles.actions}>
+            <Link className={styles.primary} href="/products">{t("Explore fragrances")} <ArrowRight aria-hidden="true" /></Link>
+            <Link className={styles.lightLink} href="#collections">{t("Browse collections")}</Link>
           </div>
         </div>
-
-        <div className="relative order-1 aspect-[3/4] w-full bg-perfume-greenMuted sm:aspect-[16/9] lg:order-2 lg:aspect-auto lg:min-h-full">
-          <picture className="absolute inset-0 block">
-            <source
-              media="(max-width: 1023px)"
-              srcSet={mobileHeroProps.srcSet || mobileHero.src}
-              sizes="100vw"
-            />
-            <img
-              {...desktopHeroProps}
-              alt=""
-              loading="eager"
-              fetchPriority="high"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </picture>
-          {(desktopHero.isFallback || mobileHero.isFallback) && (
-            <div className="absolute bottom-3 right-3 border border-white/30 bg-perfume-darkGreen/75 px-2.5 py-1.5 text-[8px] font-bold uppercase tracking-[0.1em] text-white sm:bottom-6 sm:right-6 sm:px-3 sm:py-2 sm:text-[9px]">
-              Temporary campaign image
-            </div>
-          )}
+        <div className={styles.heroMedia}>
+          <Image src={hero.src} alt="" fill priority sizes="(max-width: 767px) 100vw, 56vw" className={styles.photo} />
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24" aria-labelledby="category-heading">
-        <div className="mb-8 flex items-end justify-between sm:mb-10">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-perfume-goldDeep">Discover</p>
-            <h2 id="category-heading" className="mt-2 font-cormorant text-4xl sm:mt-3 sm:text-5xl">Shop by Category</h2>
-          </div>
-          <Link href="/products" className="hidden items-center gap-2 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-perfume-green hover:text-perfume-goldDeep sm:flex">
-            All fragrances <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+      <section id="collections" className={`${styles.shell} ${styles.section}`} aria-labelledby="collection-heading">
+        <div className={styles.sectionHeader}>
+          <h2 id="collection-heading" className={styles.heading}>{t("Shop by collection")}</h2>
+          <Link className={styles.textLink} href="/products">{t("All fragrances")} <ArrowRight aria-hidden="true" /></Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
-          {perfumeCategories.map((category) => {
+        <div className={styles.collectionGrid}>
+          {perfumeCategories.map((category, index) => {
             const image = resolveStorefrontImage(category.image);
             return (
-              <Link key={category.name} href={category.href} className="group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-perfume-gold">
-                <div className="relative aspect-[4/5] overflow-hidden bg-perfume-sandLight">
-                  <Image
-                    src={image.src}
-                    alt=""
-                    fill
-                    sizes="(max-width: 640px) 47vw, (max-width: 1024px) 48vw, 25vw"
-                    className="object-cover transition-transform duration-700 group-hover:scale-[1.035]"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-perfume-darkGreen/85 to-transparent px-3 pb-4 pt-12 sm:px-5 sm:pb-5">
-                    <h3 className="font-cormorant text-xl text-white sm:text-2xl">{category.name}</h3>
-                    <ArrowRight className="mb-1 h-4 w-4 text-perfume-goldLight transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                  </div>
+              <Link key={category.name} href={category.href.replace("/products?category=", "/collections/")} className={styles.collection}>
+                <div className={styles.collectionMedia}>
+                  <Image src={image.src} alt="" fill sizes="(max-width: 767px) 46vw, (max-width: 1200px) 23vw, 300px" className={styles.photo} />
                 </div>
+                <div className={styles.collectionTitle}>
+                  <h3>{t(category.name)}</h3><ArrowRight aria-hidden="true" />
+                </div>
+                <p>{t(collectionNotes[index])}</p>
               </Link>
             );
           })}
         </div>
       </section>
 
-      <ProductSection title="Bestselling Fragrances" eyebrow="House favourites" products={featured} preview={preview} />
-
-      <section className="bg-perfume-green text-perfume-ivory">
-        <div className="mx-auto grid max-w-[1440px] lg:min-h-[600px] lg:grid-cols-2">
-          <div className="relative min-h-[340px] overflow-hidden bg-perfume-greenMid sm:min-h-[440px] lg:min-h-full">
-            <Image
-              src={signatureImage.src}
-              alt=""
-              fill
-              sizes="(max-width: 1023px) 100vw, 50vw"
-              className="object-cover transition-transform duration-700 hover:scale-[1.02]"
-            />
-            {signatureImage.isFallback && (
-              <span className="absolute bottom-4 left-4 border border-white/30 bg-perfume-darkGreen/70 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-white">
-                Temporary campaign image
-              </span>
-            )}
+      <section className={styles.catalog} aria-labelledby="featured-heading">
+        <div className={`${styles.shell} ${styles.section}`}>
+          <div className={styles.sectionHeader}>
+            <h2 id="featured-heading" className={styles.heading}>{featured.length || !selection.length ? t("Featured perfumes") : t("Explore our fragrances")}</h2>
+            {selection.length > 0 && <Link className={styles.textLink} href="/products">{t("View fragrances")} <ArrowRight aria-hidden="true" /></Link>}
           </div>
-          <div className="flex items-center px-5 py-14 sm:px-10 lg:px-16 lg:py-20">
-            <div className="max-w-lg">
-              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-perfume-goldLight">Signature Collection</p>
-              <h2 className="mt-4 font-cormorant text-5xl leading-[0.98] sm:mt-5 sm:text-6xl">A Modern<br />Arabian Scent</h2>
-              <p className="mt-6 max-w-md text-sm leading-7 text-perfume-ivory/75 sm:mt-7 sm:text-base">
-                An editorial collection shaped around woods, amber and the character of treasured resins.
-              </p>
-              <Link href="/products" className="mt-7 inline-flex min-h-11 items-center gap-3 border-b border-perfume-gold text-[10px] font-bold uppercase tracking-[0.14em] text-perfume-goldLight hover:text-white sm:mt-8 sm:text-xs">
-                Discover the Collection <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+          {selection.length ? (
+            <div className={styles.productGrid}>
+              {!preview && <AnalyticsView event="view_item_list" lines={selection.map(product => ({ product, quantity: 1 }))} />}
+              {selection.map((product) => <ProductCard key={product.id} product={product} previewMode={preview} />)}
             </div>
-          </div>
+          ) : (
+            <div className={styles.empty}>
+              <p>{t("Our perfumes will appear here when they’re available.")}</p>
+              <Link className={styles.textLink} href="#discovery">{t("Explore fragrance families")} <ArrowRight aria-hidden="true" /></Link>
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24" aria-labelledby="family-heading">
-        <div className="mb-8 text-center sm:mb-10">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-perfume-goldDeep">Find your scent</p>
-          <h2 id="family-heading" className="mt-2 font-cormorant text-4xl sm:mt-3 sm:text-5xl">Shop by Fragrance Family</h2>
+      <section className={styles.story} aria-labelledby="story-heading">
+        <div className={styles.storyMedia}>
+          <Image src={story.src} alt="" fill sizes="(max-width: 767px) 100vw, 50vw" className={styles.photo} />
         </div>
-        <div className="grid grid-cols-2 border-l border-t border-perfume-sand md:grid-cols-3 lg:grid-cols-6">
+        <div className={styles.storyCopy}>
+          <h2 id="story-heading" className={styles.heading}>{locale === "ar" ? t("Fragrance as a form of memory") : <>Fragrance as a<br />form of memory.</>}</h2>
+          <p>{t("Oud, amber and incense are part of the vocabulary of Arabian perfumery. Dar Al-Hazm brings these familiar notes into a contemporary fragrance house.")}</p>
+          <Link className={styles.textLink} href="/about">{t("Read our story")} <ArrowRight aria-hidden="true" /></Link>
+        </div>
+      </section>
+
+      <section id="discovery" className={`${styles.shell} ${styles.section}`} aria-labelledby="discovery-heading">
+        <div className={styles.sectionHeader}><h2 id="discovery-heading" className={styles.heading}>{t("Find your fragrance family")}</h2></div>
+        <div className={styles.families}>
           {fragranceFamilies.map((family) => (
-            <Link key={family.name} href={`/products?fragrance=${family.name.toLowerCase()}`} className="group border-b border-r border-perfume-sand px-3 py-6 text-center transition-colors hover:bg-perfume-green hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-perfume-gold sm:px-5 sm:py-9">
-              <h3 className="font-cormorant text-2xl sm:text-[27px]">{family.name}</h3>
-              <p className="mt-2 text-[10px] leading-5 opacity-65 sm:text-[11px]">{family.note}</p>
+            <Link key={family.name} href={`/products?fragrance=${family.name.toLowerCase()}`}>
+              <h3>{t(family.name)}</h3><span>{t(family.note)}</span>
             </Link>
           ))}
         </div>
       </section>
 
-      <ProductSection title="New Arrivals" eyebrow="Recently added" products={arrivals.length ? arrivals : products.slice(0, 4)} preview={preview} />
-
-      <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
-        <div className="grid overflow-hidden border border-perfume-sand lg:grid-cols-2">
-          <div className="flex items-center px-6 py-12 sm:px-12 sm:py-16 lg:px-16 lg:py-20">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-perfume-goldDeep">Our Story</p>
-              <h2 className="mt-4 font-cormorant text-4xl leading-[1.02] sm:mt-5 sm:text-5xl">Fragrance as<br />a form of memory.</h2>
-              <p className="mt-6 max-w-lg text-sm leading-7 text-perfume-charcoal/70 sm:mt-7 sm:text-base">
-                Dar Al-Hazm explores the art of Arabian perfumery through modern proportions, considered ingredients and elegant presentation.
-              </p>
-              <Link href="/about" className="mt-6 inline-flex min-h-11 items-center gap-3 text-[10px] font-bold uppercase tracking-[0.14em] text-perfume-green hover:text-perfume-goldDeep sm:mt-8 sm:text-xs">
-                Discover our story <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-          <div className="relative min-h-[300px] bg-perfume-sand sm:min-h-[420px]">
-            <Image src={brandStoryImage.src} alt="" fill sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover" />
-            {brandStoryImage.isFallback && (
-              <span className="absolute bottom-4 left-4 border border-white/30 bg-perfume-darkGreen/70 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-white">
-                Temporary editorial image
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-y border-perfume-sand bg-white" aria-label="Customer service">
-        <div className="mx-auto grid max-w-[1440px] md:grid-cols-3">
-          {[
-            { icon: PackageCheck, title: "UAE Delivery", text: "Delivery options are shown at checkout." },
-            { icon: ShieldCheck, title: "Payment Options", text: "Available payment methods appear during checkout." },
-            { icon: Gift, title: "Gift Presentation", text: "Gift options are displayed when available." },
-          ].map((item, index) => (
-            <div key={item.title} className={`flex gap-4 px-5 py-7 sm:px-8 sm:py-8 ${index > 0 ? "border-t border-perfume-sand md:border-l md:border-t-0" : ""}`}>
-              <item.icon className="h-5 w-5 shrink-0 text-perfume-goldDeep" aria-hidden="true" />
-              <div>
-                <h3 className="text-sm font-bold">{item.title}</h3>
-                <p className="mt-1 text-xs leading-5 text-perfume-charcoal/60">{item.text}</p>
-              </div>
-            </div>
+      <section className={styles.service} aria-label={t("Shopping and customer care")}>
+        <ul className={styles.shell}>
+          {serviceLinks.map(({ icon: Icon, title, text, href }) => (
+            <li key={title}><Icon aria-hidden="true" /><div><h3>{t(title)}</h3><p>{t(text)}</p>{title !== "Payment options" && <Link href={href}>{title === "Delivery in the UAE" ? t("Delivery information") : t("Contact us")}</Link>}</div></li>
           ))}
-        </div>
+        </ul>
       </section>
     </div>
-  );
-}
-
-function ProductSection({
-  title,
-  eyebrow,
-  products,
-  preview,
-}: {
-  title: string;
-  eyebrow: string;
-  products: Product[];
-  preview: boolean;
-}) {
-  const headingId = title.replaceAll(" ", "-").toLowerCase();
-
-  return (
-    <section className="bg-white py-16 sm:py-20 lg:py-24" aria-labelledby={headingId}>
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
-        <div className="mb-7 flex items-end justify-between sm:mb-9">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-perfume-goldDeep">{eyebrow}</p>
-            <h2 id={headingId} className="mt-2 font-cormorant text-4xl sm:mt-3 sm:text-5xl">{title}</h2>
-          </div>
-          <Link href="/products" className="hidden min-h-11 items-center gap-2 text-[10px] font-bold uppercase tracking-[0.12em] text-perfume-green hover:text-perfume-goldDeep sm:flex">
-            View All <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        {products.length ? (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 sm:gap-y-9 lg:grid-cols-4 lg:gap-x-6">
-            {products.map((product, index) => (
-              <ProductCard key={product.id} product={product} index={index} previewMode={preview} />
-            ))}
-          </div>
-        ) : (
-          <div className="border border-perfume-sand px-5 py-14 text-center sm:py-16">
-            <p className="font-cormorant text-2xl">The collection will appear here.</p>
-            <p className="mt-2 text-sm text-perfume-charcoal/60">New fragrances will be shown when available.</p>
-          </div>
-        )}
-      </div>
-    </section>
   );
 }

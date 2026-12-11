@@ -1,178 +1,43 @@
 "use client";
 
+import { useMarketFormat, useTranslations } from "@/src/i18n/client";
+
+
 import Image from "next/image";
-import Link from "next/link";
-import { motion } from "framer-motion";
-import { Minus, Plus, Trash2, Heart, Star } from "lucide-react";
-import { toast } from "sonner";
-import { useWishlistStore } from "../store/wishlistStore";
-import { formatPrice } from "../lib/utils";
+import Link from "@/src/i18n/client";
+import { Minus, Plus } from "lucide-react";
+import type { CartItem as BagItem } from "@/src/types";
+import { useWishlistStore } from "@/src/store/wishlistStore";
 
-interface CartItemProps {
-  item: any;
-  removingItems: Set<string>;
-  handleUpdateQuantity: (productId: string, newQuantity: number) => void;
-  handleRemoveItem: (productId: string) => void;
-}
-
-export default function CartItem({
-  item,
-  removingItems,
-  handleUpdateQuantity,
-  handleRemoveItem,
-}: CartItemProps) {
-  const { addItem: addToWishlist } = useWishlistStore();
-
-  const handleMoveToWishlist = () => {
-    addToWishlist(item.product);
-    handleRemoveItem(item.product.id);
-  };
-
-  return (
-    <motion.div
-      key={item.product.id}
-      className="bg-background rounded-2xl transition-all duration-300"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -100, scale: 0.95 }}
-      layout
-    >
-      <div className="flex items-start space-x-4 p-4">
-        {/* Product Image */}
-        <div className="relative w-24 h-24 rounded-xl overflow-hidden flex-shrink-0">
-          <Image
-            src={item.product.images[0]?.url || "/placeholder.svg"}
-            alt={item.product.name}
-            fill
-            className="object-cover"
-          />
-          {item.product.featured && (
-            <div className="absolute top-1 left-1 bg-primary text-foreground text-xs px-2 py-1 rounded-full font-bold">
-              Featured
-            </div>
-          )}
+export default function CartItem({ item, issue, availableQuantity, handleUpdateQuantity, handleRemoveItem }: {
+  item: BagItem; issue: string | null; availableQuantity?: number;
+  handleUpdateQuantity: (id: string, quantity: number) => void;
+  handleRemoveItem: (id: string) => void;
+}) {
+  const t = useTranslations();
+  const { formatPrice } = useMarketFormat();
+  const save = useWishlistStore((state) => state.addItem);
+  const { product, quantity } = item;
+  const photo = product.images?.[product.featuredImage] ?? product.images?.[0];
+  const max = availableQuantity ?? product.quantity;
+  return <article className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3 p-4 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-5 sm:p-6">
+    <div className="relative aspect-[4/5] self-start bg-perfume-sandLight">
+      <Image src={photo?.url || "/images/perfume-editorial.svg"} alt="" fill sizes="(max-width: 640px) 80px, 112px" className="object-cover" />
+    </div>
+    <div className="min-w-0">
+      <Link href={`/products/${product.slug}`}><h2 className="font-cormorant text-2xl font-semibold leading-tight">{product.name}</h2></Link>
+      {Object.entries(product.selectedVariants ?? {}).map(([name, value]) => <p key={name} className="mt-1 text-sm">{name}: {value}</p>)}
+      <p className="mt-2 text-sm font-semibold"><bdi>{formatPrice(product.price * quantity)}</bdi>{quantity > 1 && <small className="ms-2 font-normal"><bdi>{formatPrice(product.price)}</bdi> {t("each")}</small>}</p>
+      {issue && <p className="mt-2 text-sm text-red-800" role="status">{issue}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="flex items-center border border-perfume-sand" role="group" aria-label={`Quantity for ${product.name}`}>
+          <button type="button" className="grid size-11 place-items-center disabled:opacity-40" aria-label={t("Decrease quantity")} disabled={quantity <= 1} onClick={() => handleUpdateQuantity(product.id, quantity - 1)}><Minus size={15} aria-hidden="true" /></button>
+          <output className="w-8 text-center" aria-live="polite">{quantity}</output>
+          <button type="button" className="grid size-11 place-items-center disabled:opacity-40" aria-label={t("Increase quantity")} disabled={quantity >= max || Boolean(issue)} onClick={() => handleUpdateQuantity(product.id, quantity + 1)}><Plus size={15} aria-hidden="true" /></button>
         </div>
-
-        {/* Product Info */}
-        <div className="flex-1 min-w-0">
-          <Link href={`/products/${item.product.slug}`}>
-            <h3 className="font-cormorant text-lg font-semibold text-foreground hover:text-primary transition-colors line-clamp-2">
-              {item.product.name}
-            </h3>
-          </Link>
-          <p className="text-muted-foreground text-sm mt-1 line-clamp-2">
-            {item.product.shortDescription}
-          </p>
-
-          {/* ADDED: Variant Display Logic */}
-          {item.product.selectedVariants &&
-            Object.keys(item.product.selectedVariants).length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {Object.entries(item.product.selectedVariants).map(
-                  ([name, value]) => {
-                    return (
-                      <div
-                        key={name}
-                        className="inline-flex items-center text-xs bg-secondary/30 border border-border px-2 py-1 rounded-md"
-                      >
-                        <span className="font-semibold text-muted-foreground mr-1">
-                          {name}:
-                        </span>
-                        <span className="text-foreground font-medium">
-                          {String(value)}
-                        </span>
-                      </div>
-                    );
-                  }
-                )}
-              </div>
-            )}
-
-          <div className="flex items-center mt-2">
-            {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className={`w-3 h-3 ${
-                  i < Math.floor(5)
-                    ? "text-primary fill-current"
-                    : "text-cream-300"
-                }`}
-              />
-            ))}
-            <span className="text-xs text-muted-foreground ml-2">
-              ({item?.product.Review?.length || 0})
-            </span>
-          </div>
-
-          <div className="flex items-center mt-2">
-            <span className="text-lg font-bold text-foreground">
-              {formatPrice(item.product.price)}
-            </span>
-            {item.product.compareAtPrice && (
-              <span className="text-sm text-muted-foreground line-through ml-2">
-                {formatPrice(item.product.compareAtPrice)}
-              </span>
-            )}
-          </div>
-
-          <button
-            onClick={handleMoveToWishlist}
-            className="flex items-center text-sm text-primary hover:text-primary transition-colors mt-3"
-          >
-            <Heart className="w-4 h-4 mr-1" />
-            Save for Later
-          </button>
-        </div>
-
-        {/* Quantity Controls */}
-        <div className="flex flex-col items-center space-y-2">
-          <div className="flex items-center border border-border rounded-lg">
-            <button
-              onClick={() =>
-                handleUpdateQuantity(item.product.id, item.quantity - 1)
-              }
-              className="p-2 hover:bg-primary transition-colors rounded-l-lg"
-              disabled={removingItems.has(item.product.id)}
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <span className="px-4 py-2 font-medium min-w-[3rem] text-center">
-              {item.quantity}
-            </span>
-            <button
-              onClick={() => {
-                if (item.quantity < item.product.quantity) {
-                  handleUpdateQuantity(item.product.id, item.quantity + 1);
-                } else {
-                  toast.error(
-                    `Only ${item.product.quantity} items available in stock.`
-                  );
-                }
-              }}
-              className="p-2 hover:bg-primary transition-colors rounded-r-lg"
-              disabled={removingItems.has(item.product.id)}
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-
-          <p className="text-sm font-medium text-foreground">
-            {formatPrice(item.product.price * item.quantity)}
-          </p>
-
-          <button
-            onClick={() => handleRemoveItem(item.product.id)}
-            disabled={removingItems.has(item.product.id)}
-            className="p-2 text-muted-foreground hover:text-red-600 transition-colors"
-          >
-            {removingItems.has(item.product.id) ? (
-              <div className="w-5 h-5 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <Trash2 className="w-5 h-5" />
-            )}
-          </button>
-        </div>
+        <button type="button" className="min-h-11 text-sm underline" aria-label={`Remove ${product.name}`} onClick={() => handleRemoveItem(product.id)}>{t("Remove")}</button>
+        {!product.id.startsWith("preview-") && <button type="button" className="min-h-11 text-sm underline" onClick={() => { save(product); handleRemoveItem(product.id); }}>{t("Save for later")}</button>}
       </div>
-    </motion.div>
-  );
+    </div>
+  </article>;
 }

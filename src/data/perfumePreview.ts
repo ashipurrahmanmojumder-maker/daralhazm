@@ -28,7 +28,10 @@ export const previewProducts: PreviewProduct[] = [
     id: "preview-1", name: "Al Noor Eau de Parfum", slug: "al-noor-preview",
     description: "A fictional development preview fragrance.", shortDescription: "Bright citrus, warm amber and smooth sandalwood.",
     price: 420, compareAtPrice: 480, featuredImage: 0,
-    images: [{ url: "/images/perfume-editorial.svg", publicId: "preview-1" }],
+    images: [
+      { url: "/images/perfume-editorial.svg", publicId: "preview-1", altEn: "Green glass bottle on a stone plinth" },
+      { url: "/images/products/al-noor-preview-detail.webp", publicId: "preview-1-detail", altEn: "Close-up of the green glass bottle and brass cap" },
+    ],
     category: "Eau de Parfum", subcategory: "Unisex", tags: ["Woody", "Amber"],
     quantity: 12, featured: true, status: "active", Review: [], sku: "PREVIEW-NOOR",
     concentration: "Eau de Parfum", size: "50 ml",

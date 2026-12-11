@@ -1,10 +1,10 @@
 "use client";
 
-import { CreditCard, Banknote, Wallet, Shield } from "lucide-react";
+import { useMarketFormat, useTranslations } from "@/src/i18n/client";
+import { CreditCard, Banknote } from "lucide-react";
 import { UseFormReturn } from "react-hook-form";
 import { Button } from "../ui/button";
 import { CheckoutStep } from "./CheckoutStep";
-import { formatPrice } from "../../lib/utils";
 import type { CheckoutFormData } from "../../types/checkout";
 import { useQuery } from "@apollo/client";
 import { GET_PAYMENT_SETTINGS } from "@/src/modules/payment/operation";
@@ -30,14 +30,15 @@ export function PaymentStep({
 }: // clientSecret,
   // orderId,
   PaymentStepProps) {
+  const t = useTranslations();
+  const { formatPrice } = useMarketFormat();
   const paymentMethods = [
     {
       id: "STRIPE",
-      name: "Card / Apple Pay / Google Pay",
-      description: "Secure one‑tap checkout via Stripe",
+      name: "Card via Stripe",
+      description: "Continue to Stripe to enter your card details",
       icon: CreditCard,
       fee: 0,
-      popular: true,
     },
     {
       id: "COD",
@@ -45,16 +46,15 @@ export function PaymentStep({
       description: "Pay when your order arrives",
       icon: Banknote,
       fee: codFee,
-      popular: false,
     },
   ];
 
-  const { register, watch, setValue } = form;
+  const { register, watch } = form;
   const paymentMethod = watch("paymentMethod");
-  const { data, loading, error } = useQuery(GET_PAYMENT_SETTINGS);
+  const { data, loading, error, refetch } = useQuery(GET_PAYMENT_SETTINGS);
 
-  if (loading) return <p>Loading payment settings...</p>;
-  if (error) return <p>Failed to load payment settings</p>;
+  if (loading) return <CheckoutStep><p role="status">{t("Loading payment options...")}</p></CheckoutStep>;
+  if (error) return <CheckoutStep><p role="alert">{t("Payment options could not load.")}</p><button type="button" className="min-h-11 underline" onClick={() => void refetch()}>{t("Try again")}</button><button type="button" className="ms-4 min-h-11 underline" onClick={onBack}>{t("Back to delivery")}</button></CheckoutStep>;
 
   const payments = data?.getPaymentSettings;
   // Filter payment methods based on enabled flags
@@ -67,17 +67,13 @@ export function PaymentStep({
     <CheckoutStep>
       <div className="flex items-center mb-6">
         <CreditCard className="w-5 h-5 lg:w-6 lg:h-6 text-primary  mr-3" />
-        <h2 className="font-cormorant text-xl lg:text-2xl font-bold text-foreground ">
-          Payment Method
-        </h2>
+        <h2 className="font-cormorant text-xl lg:text-2xl font-bold text-foreground ">{t("Payment Method")}        </h2>
       </div>
 
       <div className="space-y-4 lg:space-y-6">
         {/* Payment Method Selection */}
         <div>
-          <label className="block text-sm font-medium text-foreground  mb-4">
-            Choose Payment Method
-          </label>
+          <h3 className="mb-4 text-sm font-semibold">{t("Choose a payment method")}</h3>
           <div className="space-y-3 relative">
             {availablePaymentMethods.length ? (
               availablePaymentMethods.map((method) => (
@@ -93,19 +89,13 @@ export function PaymentStep({
                     value={method.id}
                     {...register("paymentMethod")}
                     className="mr-3 text-primary focus:ring-ring"
-                    onChange={() => setValue("paymentMethod", method.id as any)}
                   />
                   <method.icon className="w-6 h-6 text-foreground mr-3" />
                   <div className="flex-1">
                     <div className="flex items-center">
                       <span className="font-medium text-foreground text-xs sm:text-base">
-                        {method.name}
+                        {t(method.name)}
                       </span>
-                      {method.popular && (
-                        <span className="ml-2 px-2 py-1 sm:relative absolute top-1 right-1 bg-primary/20 text-primary text-xs rounded-full font-medium">
-                          Popular
-                        </span>
-                      )}
                       {method.fee > 0 && (
                         <span className="ml-2 text-sm text-muted-foreground">
                           +{formatPrice(method.fee)}
@@ -113,59 +103,30 @@ export function PaymentStep({
                       )}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {method.description}
+                      {t(method.description)}
                     </div>
                   </div>
                 </label>
               ))
             ) : (
-              <p className="mt-4 items-center text-center text-sm text-red-600">
-                No payment methods available.
-              </p>
+              <p className="mt-4 items-center text-center text-sm text-red-600">{t("No payment methods available.")}              </p>
             )}
           </div>
         </div>
 
         {/* Payment Method Info */}
-        {paymentMethod === "COD" && (
+        {paymentMethod === "COD" && payments?.codEnabled && (
           <div className="p-4 bg-card border border-amber-300 dark:border-amber-800 rounded-xl">
             <div className="flex items-center mb-2">
               <Banknote className="w-5 h-5 text-amber-600 dark:text-amber-400 mr-2" />
-              <span className="font-medium text-foreground">Cash on Delivery</span>
+              <span className="font-medium text-foreground">{t("Cash on Delivery")}</span>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Pay with cash when your order is delivered. A service fee of
-              AED {codFee} applies. Please have the exact amount ready for our
-              delivery partner.
+            <p className="text-sm text-muted-foreground">{t("Pay with cash when your order is delivered.")}              {codFee > 0 && ` A service fee of ${formatPrice(codFee)} applies.`}
             </p>
           </div>
         )}
 
-        {paymentMethod === "STRIPE" && (
-          <div className="p-4 bg-card border border-border rounded-xl">
-            <div className="flex items-center mb-2">
-              <Wallet className="w-5 h-5 text-primary mr-2" />
-              <span className="font-medium text-foreground">Digital Wallet</span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              You'll be redirected to complete payment with your preferred
-              digital wallet. Secure and convenient payment in one tap.
-            </p>
-          </div>
-        )}
 
-        {/* Security Features */}
-        <div className="bg-card border border-border rounded-xl p-4">
-          <div className="flex items-center mb-2">
-            <Shield className="w-5 h-5 text-green-600 mr-2" />
-            <span className="font-medium text-foreground">Secure Payment</span>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Your payment information is encrypted and secure. We never store
-            your card details. All transactions are processed through secure
-            payment gateways.
-          </p>
-        </div>
       </div>
 
       {/* Buttons */}
@@ -175,9 +136,7 @@ export function PaymentStep({
           variant="outline"
           onClick={onBack}
           className="order-2 sm:order-1"
-        >
-          Back to Shipping
-        </Button>
+        >{t("Back to Shipping")}        </Button>
 
         <Button
           type="button"
@@ -187,7 +146,7 @@ export function PaymentStep({
           disabled={isProcessing || !availablePaymentMethods.some((method) => method.id === paymentMethod)}
           className="min-w-[200px] order-1 sm:order-2"
         >
-          Complete Order • {formatPrice(total)}
+          {paymentMethod === "STRIPE" ? t("Continue to Stripe") : t("Place order")} ({formatPrice(total)})
         </Button>
       </div>
     </CheckoutStep>

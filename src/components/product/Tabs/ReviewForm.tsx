@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "@/src/i18n/client";
 import React, { useState } from "react";
 import { Star } from "lucide-react";
 import { useMutation } from "@apollo/client";
@@ -11,6 +12,7 @@ interface ReviewFormProps {
 }
 
 export default function ReviewForm({ productId }: ReviewFormProps) {
+  const t = useTranslations();
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
@@ -55,9 +57,7 @@ export default function ReviewForm({ productId }: ReviewFormProps) {
         className="w-full border rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
         placeholder="Write your review here..."
       />
-      <Button type="submit" size="lg">
-        Submit Review
-      </Button>
+      <Button type="submit" size="lg">{t("Submit Review")}      </Button>
     </form>
   );
 }

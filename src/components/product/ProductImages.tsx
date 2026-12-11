@@ -1,122 +1,43 @@
-import { motion } from "framer-motion";
-import Image from "next/image";
-import { ChevronLeft, ChevronRight, Eye, Award } from "lucide-react";
-import { Product } from "@/src/types";
+"use client";
+import { useLocale } from "@/src/i18n/client";
+
+import { useTranslations } from "@/src/i18n/client";
+﻿import Image from "next/image";
+import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import type { Product } from "@/src/types";
 import { productImageAlt } from "@/src/lib/product-media";
 
-interface ProductImagesProps {
+type Props = {
   product: Product;
   selectedImage: number;
   setSelectedImage: (index: number) => void;
   nextImage: () => void;
   prevImage: () => void;
   setIsImageModalOpen: (isOpen: boolean) => void;
-}
+};
+const button = "flex size-11 items-center justify-center bg-perfume-ivory text-perfume-green shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-perfume-green";
 
-export default function ProductImages({
-  product,
-  selectedImage,
-  setSelectedImage,
-  nextImage,
-  prevImage,
-  setIsImageModalOpen,
-}: ProductImagesProps) {
-  const discountPercentage =
-    product.price &&
-    product.compareAtPrice &&
-    product.compareAtPrice > product.price
-      ? Math.round(
-          ((product.compareAtPrice - product.price) / product.compareAtPrice) *
-            100
-        )
-      : 0;
-
-  return (
-    <motion.div
-      className="space-y-4"
-      initial={{ opacity: 0, x: -50 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.6, delay: 0.2 }}
-    >
-      {/* Main Image */}
-      <div className="relative aspect-square rounded-2xl overflow-hidden bg-background shadow-luxury group">
-        <Image
-          src={product.images[selectedImage]?.url || "/placeholder.svg"}
-          alt={productImageAlt(product.images[selectedImage] ?? {}, "en", product.name)}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          priority
-          className="object-cover cursor-zoom-in"
-          onClick={() => setIsImageModalOpen(true)}
-        />
-
-        {/* Image Navigation */}
-        {product.images.length > 1 && (
-          <>
-            <button
-              onClick={prevImage}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-background/80 hover:bg-background rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              onClick={nextImage}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-background/80 hover:bg-background rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </>
-        )}
-
-        {/* Badges */}
-        <div className="absolute top-4 left-4 flex flex-col space-y-2">
-          {product.featured && (
-            <div className="bg-primary 0 text-foreground  px-3 py-1 rounded-full text-sm font-bold flex items-center">
-              <Award className="w-3 h-3 mr-1" />
-              Featured
-            </div>
-          )}
-          {discountPercentage > 0 && (
-            <div className="bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold">
-              -{discountPercentage}% OFF
-            </div>
-          )}
-          {!product.quantity && (
-            <div className="bg-foreground  text-white px-3 py-1 rounded-full text-sm font-bold">
-              Out of Stock
-            </div>
-          )}
-        </div>
-
-        {/* Zoom Icon */}
-        <div className="absolute top-4 right-4 w-10 h-10 bg-background/80 hover:bg-background rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 cursor-pointer">
-          <Eye className="w-5 h-5" />
-        </div>
+export default function ProductImages({ product, selectedImage, setSelectedImage, nextImage, prevImage, setIsImageModalOpen }: Props) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const image = product.images[selectedImage];
+  return <section aria-label={t("Product image gallery")} className="min-w-0">
+    <div className="relative aspect-[5/6] bg-perfume-sandLight sm:aspect-[1/1]">
+      <Image src={image?.url || "/images/perfume-editorial.svg"} alt={productImageAlt(image ?? {}, locale, product.name)} fill priority sizes="(max-width: 767px) 92vw, (max-width: 1400px) 48vw, 650px" className="object-contain" />
+      {image && <button type="button" onClick={() => setIsImageModalOpen(true)} className={`absolute end-3 top-3 ${button}`} aria-label={t("Enlarge product image")}><Maximize2 size={17} aria-hidden="true" /></button>}
+      {product.images.length > 1 && <>
+        <button type="button" onClick={prevImage} className={`absolute start-3 top-1/2 -translate-y-1/2 ${button}`} aria-label={t("Previous image")}><ChevronLeft aria-hidden="true" className="rtl:rotate-180" /></button>
+        <button type="button" onClick={nextImage} className={`absolute end-3 top-1/2 -translate-y-1/2 ${button}`} aria-label={t("Next image")}><ChevronRight aria-hidden="true" className="rtl:rotate-180" /></button>
+      </>}
+    </div>
+    {product.images.length > 1 && <>
+      <p className="sr-only" role="status">{t("Image")} {selectedImage + 1} {t("of")} {product.images.length}</p>
+      <div className="mt-3 flex gap-2 overflow-auto p-1">
+        {product.images.map((thumb, index) => <button key={index} type="button" onClick={() => setSelectedImage(index)} aria-label={`${t("Show image")} ${index + 1}`} aria-pressed={index === selectedImage}
+          className={`relative size-16 shrink-0 bg-perfume-sandLight focus-visible:outline focus-visible:outline-2 focus-visible:outline-perfume-green ${index === selectedImage ? "ring-2 ring-perfume-green" : "border border-perfume-sand"}`}>
+          <Image src={thumb.url} alt="" fill sizes="64px" className="object-cover" />
+        </button>)}
       </div>
-
-      {/* Thumbnail Images */}
-      <div className="flex items-center gap-4 h-fit py-3 overflow-x-auto px-2 sm:px-0 sm:pb-2 aspect-auto">
-        {product.images.map((image, index) => (
-          <button
-            key={index}
-            onClick={() => setSelectedImage(index)}
-            className={`relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 transition-all duration-300 ${
-              selectedImage === index
-                ? "ring-2 ring-luxury-500 scale-105"
-                : "hover:scale-105 opacity-70 hover:opacity-100"
-            }`}
-          >
-            <Image
-              src={image.url || "/placeholder.svg"}
-              alt={productImageAlt(image, "en", `${product.name} ${index + 1}`)}
-              fill
-              loading="lazy"
-              sizes="80px"
-              className="object-cover aspect-square"
-            />
-          </button>
-        ))}
-      </div>
-    </motion.div>
-  );
+    </>}
+  </section>;
 }
