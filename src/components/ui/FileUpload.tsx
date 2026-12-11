@@ -31,11 +31,13 @@ interface FileUploadProps {
   className?: string;
 }
 
+const defaultAcceptedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
 export function FileUpload({
   onFilesUploaded,
   maxFiles = 10,
   maxFileSize = 5,
-  acceptedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"],
+  acceptedTypes = defaultAcceptedTypes,
   existingFiles = [],
   className = "",
 }: FileUploadProps) {
@@ -44,7 +46,7 @@ export function FileUpload({
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const validateFile = (file: File): string | null => {
+  const validateFile = useCallback((file: File): string | null => {
     if (!acceptedTypes.includes(file.type)) {
       return `File type ${file.type} is not supported`;
     }
@@ -52,7 +54,7 @@ export function FileUpload({
       return `File size must be less than ${maxFileSize}MB`;
     }
     return null;
-  };
+  }, [acceptedTypes, maxFileSize]);
 
   const simulateUpload = (file: UploadedFile): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -164,8 +166,7 @@ export function FileUpload({
       uploadedFiles,
       existingFiles,
       maxFiles,
-      maxFileSize,
-      acceptedTypes,
+      validateFile,
       onFilesUploaded,
     ]
   );

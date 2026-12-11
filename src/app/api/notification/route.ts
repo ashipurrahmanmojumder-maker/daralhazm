@@ -6,27 +6,33 @@ export async function GET(req: Request) {
   const actor = await getSessionUserId();
   if (!actor) return new Response("Unauthorized", { status: 401 });
   if ((await isAdmin(actor)).role !== "ADMIN") return new Response("Forbidden", { status: 403 });
-  let lastId: string | null = null;
+  let cursor: { id: string; createdAt: Date } | null = null;
   const encoder = new TextEncoder();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let close: () => void;
 
   const stream = new ReadableStream({
     start(controller) {
-      const interval = setInterval(async () => {
-        if (closed || req.signal.aborted) {
-          clearInterval(interval);
-          try {
-            controller.close();
-          } catch {}
-          return;
-        }
-
+      close = () => {
+        if (closed) return;
+        closed = true;
+        clearTimeout(timer);
+        clearTimeout(deadline);
+        req.signal.removeEventListener("abort", close);
+        try { controller.close(); } catch {}
+      };
+      const poll = async () => {
+        if (closed || req.signal.aborted) return close();
         try {
-          const where = lastId ? { id: { gt: lastId } } : {};
-
           const notifications = await prisma.notification.findMany({
-            where,
-            orderBy: { createdAt: "asc" },
+            where: cursor ? { OR: [
+              { createdAt: { gt: cursor.createdAt } },
+              { createdAt: cursor.createdAt, id: { gt: cursor.id } },
+            ] } : { createdAt: { gte: initialWindow } },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            take: 50,
           });
 
           for (const n of notifications) {
@@ -36,29 +42,26 @@ export async function GET(req: Request) {
               encoder.encode(`data: ${JSON.stringify(n)}\n\n`)
             );
 
-            lastId = n.id;
+            cursor = { id: n.id, createdAt: n.createdAt };
           }
-        } catch (err) {
-          if (!req.signal.aborted) {
-            console.error("SSE Error:", err);
-          }
+        } catch {
+          if (!closed && !req.signal.aborted) console.error("[notifications] Poll failed");
+          return close();
         }
-      }, 2000);
-
-      req.signal.addEventListener("abort", () => {
-        closed = true;
-        clearInterval(interval);
-        try {
-          controller.close();
-        } catch {}
-      });
+        if (!closed) timer = setTimeout(poll, 2000);
+      };
+      const initialWindow = new Date(Date.now() - 30_000);
+      req.signal.addEventListener("abort", close, { once: true });
+      deadline = setTimeout(close, 30_000);
+      void poll();
     },
+    cancel() { close(); },
   });
 
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "private, no-store, no-transform",
       Connection: "keep-alive",
     },
   });

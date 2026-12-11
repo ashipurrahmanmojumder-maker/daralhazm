@@ -161,7 +161,7 @@ export default function CustomersPage() {
     awaitRefetchQueries: true,
   });
 
-  const users = data?.users || [];
+  const users = useMemo(() => data?.users ?? [], [data?.users]);
 
   // Filter Logic
   const filteredCustomers = useMemo(() => {

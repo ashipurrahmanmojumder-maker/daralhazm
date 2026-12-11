@@ -3,11 +3,10 @@
 import type React from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApolloProvider } from "@apollo/client";
 import { client } from "../lib/graphql-client";
 import ScrollToTopWrapper from "../components/layout/ScrollToTopWrapper";
-import { ThemeProvider } from "../components/themeProvider";
 import { useSystemTheme } from "../hooks/useSystemTheme";
 
 export function QueryProvider({ children }: { children: React.ReactNode }) {
@@ -39,11 +38,13 @@ function InnerProvider({ children }: { children: React.ReactNode }) {
   // now useSystemTheme works safely
   const { theme } = useSystemTheme();
 
-  return (
-    <ScrollToTopWrapper>
-      <ThemeProvider attribute="class" forcedTheme={theme} enableSystem={false}>
-        {children}
-      </ThemeProvider>
-    </ScrollToTopWrapper>
-  );
+  useEffect(() => {
+    const root = document.documentElement;
+    const dark = theme === "dark";
+    root.classList.toggle("dark", dark);
+    root.classList.toggle("light", !dark);
+    root.style.colorScheme = dark ? "dark" : "light";
+  }, [theme]);
+
+  return <ScrollToTopWrapper>{children}</ScrollToTopWrapper>;
 }

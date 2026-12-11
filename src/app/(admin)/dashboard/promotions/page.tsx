@@ -79,7 +79,7 @@ export default function PromotionsPage() {
   const [editingPromo, setEditingPromo] = useState<Promotion | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null); // For individual button loading states
 
-  const promotions: Promotion[] = data?.getPromotions || [];
+  const promotions = useMemo<Promotion[]>(() => data?.getPromotions ?? [], [data?.getPromotions]);
 
   // --- Handlers ---
 

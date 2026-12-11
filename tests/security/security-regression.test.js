@@ -1,3 +1,4 @@
+jest.mock("@/src/components/layout/DocumentLayout", () => ({ __esModule: true, default: ({ children }) => children, documentMetadata: {}, documentViewport: {} }));
 jest.mock("@/src/lib/db", () => ({
   prisma: {
     user: {
@@ -97,7 +98,7 @@ import { POST as login } from "@/src/app/api/auth/login/route";
 import { POST as mediaUpload } from "@/src/app/api/admin/media/route";
 import { createHash } from "node:crypto";
 import AdminLayout from "@/src/app/(admin)/layout";
-import AccountLayout from "@/src/app/(public)/account/layout";
+import AccountLayout from "@/src/app/(public)/[locale]/account/layout";
 import { DashboardResolvers } from "@/src/modules/dashboard/dasboardResolvers";
 import { ProductResolvers } from "@/src/modules/product/productResolvers";
 import { saveProductGallery } from "@/src/lib/product-gallery-db";
@@ -331,16 +332,16 @@ describe("customer registration and login", () => {
     const validResponse = await login(request());
     expect(validResponse.status).toBe(200);
     expect(createSession).toHaveBeenCalledWith("customer-1");
-    expect(await responseBody(validResponse)).toEqual({ ok: true, role: "USER", redirectTo: "/account/settings" });
+    expect(await responseBody(validResponse)).toEqual({ ok: true, role: "USER", redirectTo: "/account" });
   });
 
   test.each([
     ["ADMIN", null, "/dashboard"],
     ["ADMIN", "/dashboard/settings/payments", "/dashboard/settings/payments"],
     ["ADMIN", "/dashboard/missing", "/dashboard"],
-    ["USER", "/dashboard/products", "/account/settings"],
+    ["USER", "/dashboard/products", "/account"],
     ["USER", "/products/oud?tab=reviews", "/products/oud?tab=reviews"],
-    ["USER", "/dashboard%2fproducts", "/account/settings"],
+    ["USER", "/dashboard%2fproducts", "/account"],
     ["ADMIN", "//external.example", "/dashboard"],
     ["ADMIN", "javascript:alert(1)", "/dashboard"],
   ])("resolves the %s login callback %s on the server", async (role, callbackUrl, redirectTo) => {
@@ -681,7 +682,7 @@ describe("REST and GraphQL authorization", () => {
   test("protects dashboard and account layouts using the live session role", async () => {
     getSessionUserId.mockResolvedValue(null);
     await expect(AdminLayout({ children: null })).rejects.toThrow("/auth/login");
-    await expect(AccountLayout({ children: null })).rejects.toThrow("/auth/login");
+    await expect(AccountLayout({ children: null, params: Promise.resolve({ locale: "en" }) })).rejects.toThrow("/auth/login");
     expect(prisma.user.findFirst).not.toHaveBeenCalled();
 
     getSessionUserId.mockResolvedValue("customer-1");
@@ -694,7 +695,7 @@ describe("REST and GraphQL authorization", () => {
     getSessionUserId.mockResolvedValue("admin-1");
     prisma.user.findFirst.mockResolvedValue({ firstName: "Admin", lastName: "Example", email: "admin@example.test" });
     await expect(AdminLayout({ children: "dashboard" })).resolves.toMatchObject({
-      props: { children: "dashboard" },
+      props: { locale: "en", children: { props: { children: "dashboard" } } },
     });
   });
 

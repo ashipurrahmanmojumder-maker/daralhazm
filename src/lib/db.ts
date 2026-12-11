@@ -3,10 +3,9 @@ import { PrismaNeon } from "@prisma/adapter-neon";
 import { neonConfig } from "@neondatabase/serverless";
 import ws from "ws";
 
-// Polyfill WebSocket for environments where it's not natively available (like Node.js)
-if (typeof global.WebSocket === 'undefined') {
-  neonConfig.webSocketConstructor = ws;
-}
+// The Prisma adapter runs in Node. Keep the working Node transport even when
+// Node exposes its browser-compatible WebSocket implementation.
+neonConfig.webSocketConstructor = ws;
 
 const prismaClientSingleton = () => {
   const connectionString = (process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED);
@@ -19,7 +18,10 @@ const prismaClientSingleton = () => {
   // Reject accidental production access from preview and local development.
   const expectedHost = process.env.VERCEL_ENV === "preview" ? "ep-delicate-bird-bbixyhs1.c-15.us-east-1.aws.neon.tech" : process.env.VERCEL_ENV === "production" ? "ep-twilight-tooth-bbz5j0ii.c-15.us-east-1.aws.neon.tech" : "ep-lucky-pine-bbofj4f1.c-15.us-east-1.aws.neon.tech";
   const url = new URL(connectionString);
-  if (url.hostname.replace("-pooler.", ".") !== expectedHost || !["require", "verify-full"].includes(url.searchParams.get("sslmode") || "")) {
+  const sslModes = url.searchParams.getAll("sslmode");
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/neondb" ||
+      url.hostname.replace("-pooler.", ".") !== expectedHost || sslModes.length !== 1 ||
+      !["require", "verify-full"].includes(sslModes[0])) {
     throw new Error("Database endpoint or TLS configuration mismatch");
   }
 

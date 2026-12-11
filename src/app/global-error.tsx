@@ -67,12 +67,12 @@ export default function GlobalError({
           <p className="text-sm text-foreground mb-2">
             Need immediate assistance?
           </p>
-          <a
+          <Link
             href="/contact"
             className="text-primary hover:text-luxury-700 hover:underline transition-colors"
           >
             Contact our support team
-          </a>
+          </Link>
         </div>
       </div>
     </div>

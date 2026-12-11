@@ -2,6 +2,18 @@ import { fileURLToPath } from "node:url";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async rewrites() {
+    const storefrontPages = [
+      "/", "/products", "/products/:slug", "/collections/:collection", "/about", "/contact", "/delivery", "/privacy", "/terms",
+      "/cookies", "/occasions", "/cart", "/checkout", "/checkout/success", "/wishlist", "/track-order",
+      "/account", "/account/orders", "/account/settings", "/auth/login", "/auth/register",
+      "/auth/forgot-password", "/auth/reset-password", "/auth/verify", "/auth/verify-pending",
+    ];
+    return { beforeFiles: storefrontPages.map(source => ({
+      source,
+      destination: source === "/" ? "/en" : "/en" + source,
+    })) };
+  },
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   webpack: (config) => {
     // This suppresses the "canvas" import error which is a dependency of react-pdf
@@ -35,7 +47,6 @@ const nextConfig = {
   },
 
   experimental: {
-    optimizeCss: true,
     turbo: {
       rules: {
         "*.svg": ["@svgr/webpack"], //  Optimize inline SVGs

@@ -145,7 +145,7 @@ export default function ProductsPage() {
     }
   );
 
-  const products = data?.products || [];
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
 
   // Filter Logic
   const filteredProducts = useMemo(() => {

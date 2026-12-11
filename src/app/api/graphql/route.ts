@@ -103,12 +103,14 @@ const yoga = createYoga<ContextType>({
   cors: false,
   fetchAPI: { Request, Response },
   context: async ({ request }) => {
+    let stage = "session";
     try {
       const userId = await getSessionUserId();
       const ip = request.headers.get("x-forwarded-for") || "unknown";
       const key = userId ? `graphql:user:${userId}` : `graphql:anonymous:${ip}`;
       const limit = userId ? 150 : 60;
 
+      stage = "rate-limit";
       const allowed = await rateLimit(key, limit, "1 m");
       if (!allowed) {
         throw new Error("Too many requests. Please try again later.");
@@ -120,7 +122,11 @@ const yoga = createYoga<ContextType>({
         throw error;
       }
 
-      // Otherwise, log it and return generic error to client
+      const code = error?.code ?? error?.cause?.code;
+      const reason = typeof code === "string" && /^(?:P\d{4}|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/.test(code)
+        ? code
+        : error?.name === "TimeoutError" ? "timeout" : error?.name === "AbortError" ? "aborted" : "unclassified";
+      console.error("[graphql-context]", { stage, reason });
       throw new Error("Internal Server Error");
     }
   },

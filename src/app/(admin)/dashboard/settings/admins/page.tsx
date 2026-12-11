@@ -105,7 +105,7 @@ export default function AdminManagementPage() {
         awaitRefetchQueries: true,
     });
 
-    const admins: Admin[] = adminData?.adminUsers || [];
+    const admins = useMemo<Admin[]>(() => adminData?.adminUsers ?? [], [adminData?.adminUsers]);
     const regularUsers: User[] =
         usersData?.users?.filter((u: User) => u.role === "USER") || [];
 
