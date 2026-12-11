@@ -1,0 +1,79 @@
+# DEPLOY-20A · Production readiness and security remediation
+
+DAR AL-HAZM PERFUME · 11 December 2026, UAE
+
+**Decision: GO for the separately approved DEPLOY-20B synchronization preflight on the review branch. NO-GO for production deployment, migration, indexing or enabling payments or marketing.** The local checkpoint does not verify any production credentials, provider account state or live database. The worktree is on `deploy-06-infrastructure`, based on `b2c6c2d`. Verify the exact outgoing tree and remote deployment controls at the next checkpoint.
+
+## Prioritized findings
+
+| Priority | Finding | Local remediation and release requirement |
+| --- | --- | --- |
+| High | Installed development Node.js 22.18.0 predates the December 2026 Node security update. The npm advisory scan does not cover the runtime itself. | Pinned the local version file to 22.24.0. Downloaded the official Windows binary in ignored scratch, checked its SHA-256 against Node's release manifest, and used it for final validation. Verify the effective Vercel build and function version separately. The advisory lists multiple affected Node surfaces. This audit did not demonstrate application-specific exposure. [Node security release](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) · [Vercel Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) |
+| High launch blocker | The durable payment, recovery, and encrypted mail worker paths are development-gated. Existing live payment and refund behavior requires production design review. | Keep card payments and refunds inactive until the production lifecycle and reconciliation path is approved and exercised with sandbox fixtures. Validate COD collection authorization, workflow and finance reconciliation separately. |
+| High launch blocker | Production migration history, restore capability, final environment bindings and credentials are unverified in this local scope. | Require isolated rehearsal against the intended baseline, verified restore window and documented recovery evidence. No live database actions in this phase. |
+| Moderate, fixed | Optional critical CSS processing depended on vulnerable CSS selector parsing packages. | Removed opt-in experimental CSS inlining and its two direct dependencies, Beasties and Critters. Keep built-in Next/Tailwind CSS. Recheck production-like rendering and CSS delivery after staged launch approval. [Selector parser advisory](https://github.com/advisories/GHSA-4x64-245j-54h4) |
+| Moderate, scoped to tooling | Registry still reports glob/minimatch advisories in the development dependency graph. Jest and the Tailwind animation plugin were declared as runtime dependencies despite their test/build usage. | Moved them to development dependencies. Avoid untrusted glob patterns and untrusted build workspaces. Review supported build-tool upgrades in a separate change. Current reported fixed ranges cross majors on affected paths. [Glob advisory](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) · [Minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+| Moderate, reduced | The administrator notification SSE endpoint could poll indefinitely, overlap reads, fetch unbounded history, and log raw exceptions. | Retained session and administrator checks. Added bounded reads, timestamp/ID ordering, one in-flight poll per stream, a 30-second limit, cancellation, private no-store and sanitized errors. Long-lived push scalability remains a production design concern. |
+| Moderate, reduced | The DB guard checked branch host and TLS but accepted arbitrary database paths and duplicate TLS parameters. | Require the configured PostgreSQL scheme, exact branch binding, expected database name and exactly one approved TLS parameter. Preserve the explicit Node `ws` transport. Tested invalid combinations with mocked adapters. |
+| Moderate, reduced | Global responses lacked a CSP. | Added enforcing frame, object and base URI restrictions. No script or connect allowlist yet. Rehearse a nonce-based script policy, Next rendering requirements and origins required for payments and assets before expanding the policy. [Next.js CSP guidance](https://nextjs.org/docs/app/guides/content-security-policy) |
+| Release watch | Next.js 15.5.29 remains installed. Framework support and the latest security release may change before production. | Re-query official advisories immediately before launch, verify applicable patches and request separate approval for a major upgrade. [Next.js support policy](https://nextjs.org/support-policy) · [Next.js security advisories](https://github.com/vercel/next.js/security/advisories) |
+
+## Application and payment assurance
+
+The full registry audit moved from 11 moderate findings to five, all in the final development graph. The final production-only scan reported zero findings. No registry high or critical findings were reported in either scan. The audit measures the resolved npm graph, independent of Node runtime advisories or application review.
+
+- Session tokens are hashed at rest, expire, and rotate in the cookie-writing session route. Retain revocation, secure cookie settings, password recovery expiry and one-time verification. Confirm trusted IP and proxy semantics and run production-origin rate-limit checks before making authentication public.
+- Administrator and order APIs have server-side session, role and ownership checks. The GraphQL guard, origin/CSRF tests, private order flows and SSR redirect tests remain release checks. Guest tracking must continue to require the existing order and matching email evidence with rate limiting. Keep private responses out of caches.
+- Rich product/legal text uses the centralized sanitizer. Server upload validation controls signed administrator uploads and media references. Check production media namespace, file size and type boundaries, asset ownership and cross-origin policy before enabling uploads. Keep provider inputs out of error output.
+- Authoritative checkout prices, discount scope, inventory reservation and updates, transaction retry and order deduplication, signed Stripe events, refund restrictions and COD settlement are covered by fixture regression tests. No provider events, card charges, refunds, inventory updates or order writes ran. Keep direct deletion of paid order history unavailable. Review restrictive relations and future anonymization independently.
+- Retain existing Redis cache timeout/fallback behavior and short TTLs. Inventory and checkout must continue to use authoritative reads. Preserve request deadlines, retry limits, worker lease bounds, and monitoring for payments awaiting reconciliation. App-level pending/error UI exists, but field Web Vitals, external provider latency and load capacity were not measured.
+
+### Lint and local evidence
+
+ESLint moved from 87 to 79 warnings. All eight hook dependency warnings were addressed through stable memoized results and an explicit upload validator dependency. The remaining warnings are 68 unused declarations, ten native image warnings, and one alt-text warning on a React PDF image component whose installed API has no alt prop. Images include admin and local preview surfaces. Review each replacement through its loading, origin and fallback behavior. Existing warnings were left visible.
+
+- 93 focused checks and the 202-test full regression suite passed, including negative branch/TLS guard fixtures and bounded/cancelled notification streams. The 12 unit tests, TypeScript, ESLint and offline frozen-lockfile validation passed.
+- Local English and Arabic SSR returned 200 with HTML language, direction, canonical content, noindex and the new CSP. Signed-out admin orders redirected, the notification stream required authentication, and private account and order lookup checks held. The sitemap remained empty. No production configuration or actual checkout was exercised.
+- Chrome loaded the home, catalog, cart and checkout pages in both languages with no observed exceptions or requests to monitored marketing domains.
+- The isolated production build passed on Node 22.24.0 with placeholder database configuration and the workspace dependency installation. Frozen resolution was verified separately. First-load JS was 141 kB for home, 183 kB for the listing and 255 kB for product detail, with 103 kB shared. Keep development dependencies available at build time and keep untrusted source and glob patterns out of build jobs.
+
+## Environment checklist
+
+| Surface | Required checks before production approval |
+| --- | --- |
+| Vercel | Verify reviewed Git ref, deployment hooks, production and preview environment scoping, latest patched Node 22 build/runtime and frozen pnpm install. Confirm no automatic review-branch deployment. Keep preview access restricted. |
+| Neon and Prisma | Independently verify selected production project, branch and database. Use pooled application URL and distinct approved direct CLI URL. Verify TLS, binding, permissions, same origin mapping and explicit Node ws. Never reuse production credentials in preview or development. Build generates client without migration. |
+| Cloudinary | Establish brand-owned production account, validated image delivery hosts, namespace and quota. Keep development upload controls disabled. Confirm storage/egress and media ownership before enabling writes. |
+| Upstash | Validate environment-isolated Redis and protected write-capable REST credentials. Test rate limiting during errors and quota exhaustion. Auth and sensitive write limits must fail closed. Confirm catalog cache misses fail back to the correct database. |
+| Stripe | Sandbox test checkout, signed events, amount/currency checks, retry and refund rules. Obtain separate approval for production keys, webhook endpoint and card enablement. Keep worker recovery disabled pending design and approval. |
+| Resend | Verify sender domain and authentication records, acceptance/delivery tracking, quotas and suppression policy. Do not use a sandbox onboarding sender in production. Keep marketing transports and workers off. |
+| GA4/GTM | Keep the optional bridge off. Select one approved destination, consent modes and tag rules before installing any loader. Prevent duplicate purchase tags and verify no PII in payloads. |
+| Merchant and webmaster | Keep feed and indexing gates off. Confirm authoritative VAT-inclusive price parity, English/Arabic content readiness, identity, shipping and return policies before any feed submission. Confirm ownership via approved DNS or optional HTML metadata. Leave IndexNow off. |
+
+Local free-tier suitability does not establish production capacity. Obtain quota and concurrency figures for Neon connections and restore retention, Redis requests and bandwidth, Cloudinary storage/transforms, Resend sending and Vercel build/runtime allowances. Size using load and recovery exercises on an authorized isolated environment. Record local build bundle sizes separately from production field and latency data. Use database and service timeout monitoring, private error reporting with scrubbed context, and separate alerts for throttling, auth failures, refund queues and outbox backlog.
+
+## Migration and recovery gate
+
+All 17 tracked SQL files have no Git difference from `b2c6c2d`. Reviewed the ordered files and computed SHA-256 digests locally. Live migration status and database checksums remain unverified.
+
+| Ordered migrations | Review outcome |
+| --- | --- |
+| 1–4 · baseline, system, product options | Build core catalog, auth, commerce, settings and variant relationships. Include column changes to settings. Verify required defaults, keys and linked rows on replay. |
+| 5–8 · system and store settings | Include historical drops of SystemSetting and System and later settings changes. Do not replay history into a database with unknown or untracked legacy rows. Capture settings inventory and compare before/after. |
+| 9–14 · homepage, collections, promotions, dynamic pages | Include homepage column changes and public content models. Verify public CMS rows and constraints in isolated rehearsal. |
+| 15 · reconcile application schema | Restores missing live-schema structures including content, order and membership fields. Validate defaults and legacy rows before applying. |
+| 16 · media registry | Review same-product featured image constraints, media identity, references and deployment lock window. Validate existing published asset references. |
+| 17 · payment lifecycle | Validate AED and quantity checks, unique active attempts and verified COD, leases and outbox invariants. Preserve legacy order, payment and reservation claims. |
+
+After explicit approval, record verified target and exact reviewed Git ref, baseline history and checksums, schema diff, recovery point and restore window. Rehearse on an isolated branch with synthetic fixtures and independently test restore. Before a release, stop concurrent writes for incompatible steps, ensure application rollback can read both schemas, apply only reviewed pending migrations through a separately authorized direct connection, then verify counts, schema parity, constraints and read-only smoke tests. Pause on any checksum mismatch, failed/partial record, lock timeout or unexplained drift. Never reset or rewrite historical files. Preserve failing migration metadata and stop writes before deciding on a forward fix or isolated restore. [Neon restore documentation](https://neon.com/docs/introduction/branch-restore)
+
+Launch-critical work is the existing 17-migration parity and safe order/payment integrity. Product SEO fields, approved translated product content, merchant metadata, consent and unsubscribe persistence, campaign planning and delivery ledgers are optional until those respective features launch. Verified delivery/reconciliation persistence becomes critical before enabling asynchronous payments, refunds or messaging transport. No additional schema migration was authorized or applied.
+
+## Operational runbook
+
+- **Database incident:** stop writes, snapshot counts and order IDs in restricted internal records, select a verified recovery point, restore to a new isolated branch, validate consistency and reconcile external payments before any approved cutover. Confirm recovery point and recovery time objectives with an actual exercise.
+- **Application rollback:** record known-good artifact/ref, inspect database compatibility and integration flags, roll back only with authorization, and recheck protected paths, noindex, payment settlement and stock. An app rollback does not undo schema or provider writes.
+- **Credential rotation:** inventory dependent surfaces and aliases, rotate one environment at a time under approval, update only its references, verify connectivity and negative-test revoked credentials. Preserve scoped access and audit changes without printing values.
+- **Payment incident:** disable relevant payment acceptance and background processing, preserve event/request IDs privately, reconcile provider money with orders and reservations, and manually resolve partial/duplicate cases through approved operator workflows. Never replay financial writes blindly.
+- **Email or marketing incident:** pause scheduler and sender, preserve consent and immutable event keys, distinguish API acceptance from delivered status, reconcile duplicates and ambiguous sends before retry. Keep retries within the approved provider window. Withdraw tag, feed, advertising or email activation independently where relevant.
+- **Launch approval:** require named owners, ledger and database verification, rollback/restore exercise, monitored private staging validation, and a new approval for each database, deployment, provider and indexing switch. [Existing deployment guide](DEPLOYMENT_GUIDE.md) · [Marketing automation](DEPLOY-19C_MARKETING_AUTOMATION.md)
