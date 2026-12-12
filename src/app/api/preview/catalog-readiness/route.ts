@@ -5,9 +5,16 @@ export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
 
+let reportedNodeVersion = false;
+
 export async function GET() {
   if (process.env.VERCEL_ENV !== "preview") {
     return new Response(null, { status: 404, headers });
+  }
+
+  if (!reportedNodeVersion) {
+    reportedNodeVersion = true;
+    process.stdout.write(`[preview-readiness] Node ${process.versions.node}\n`);
   }
 
   try {

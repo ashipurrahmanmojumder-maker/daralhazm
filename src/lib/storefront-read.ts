@@ -3,7 +3,7 @@ import "server-only";
 type StorefrontRead = "metadata" | "footer" | "home-catalog" | "public-catalog";
 
 function failureReason(error: unknown): string {
-  const safeCodes = /^(?:P\d{4}|28P01|DB_BINDING_MISSING|DB_BINDING_MISMATCH|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/;
+  const safeCodes = /^(?:P\d{4}|28P01|DB_BINDING_(?:MISSING|MISMATCH|URL|PROTOCOL|HOST|DATABASE|TLS)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/;
   let current: unknown = error;
   for (let depth = 0; depth < 4 && current && typeof current === "object"; depth += 1) {
     const failure = current as { code?: unknown; cause?: unknown; error?: unknown; type?: unknown; constructor?: { name?: string } };
