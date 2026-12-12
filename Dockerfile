@@ -3,7 +3,7 @@ FROM node:24.24.0-alpine3.25 AS builder
 WORKDIR /builder
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.14.0
 
 # Copy package files & install deps
 COPY package.json pnpm-lock.yaml* ./
@@ -25,10 +25,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 # Copy built files & node_modules
-COPY --from=builder /builder/.next ./.next
+COPY --chown=node:node --from=builder /builder/.next ./.next
 COPY --from=builder /builder/node_modules ./node_modules
 COPY --from=builder /builder/public ./public
 COPY --from=builder /builder/package.json ./package.json
 
+COPY --from=builder /builder/next.config.mjs ./next.config.mjs
+
+USER node
 EXPOSE 3000
-CMD ["pnpm", "start"]
+CMD ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0"]
