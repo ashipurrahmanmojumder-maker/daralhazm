@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Footer from "@/src/components/layout/Footer";
 import Header from "@/src/components/layout/Header";
 import StorefrontStateHydration from "@/src/components/layout/StorefrontStateHydration";
@@ -52,7 +52,7 @@ export default async function PublicLayout({
         <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
 
         {/* Footer */}
-        <Footer />
+        <Suspense fallback={null}><Footer /></Suspense>
         <AnalyticsPreferences />
       </div>
     </DocumentLayout>

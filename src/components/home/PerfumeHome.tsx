@@ -41,8 +41,8 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
           <h1 id="hero-heading" className={styles.display}>{locale === "ar" ? t("The art of Arabian scent") : <>The art of<br />Arabian scent.</>}</h1>
           <p className={styles.heroText}>{t("Discover perfume, oud, attar and bakhoor through the traditions of Arabian fragrance.")}</p>
           <div className={styles.actions}>
-            <Link className={styles.primary} href="/products">{t("Explore fragrances")} <ArrowRight aria-hidden="true" /></Link>
-            <Link className={styles.lightLink} href="#collections">{t("Browse collections")}</Link>
+            <Link prefetch={false} className={styles.primary} href="/products">{t("Explore fragrances")} <ArrowRight aria-hidden="true" /></Link>
+            <Link prefetch={false} className={styles.lightLink} href="#collections">{t("Browse collections")}</Link>
           </div>
         </div>
         <div className={styles.heroMedia}>
@@ -53,13 +53,13 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
       <section id="collections" className={`${styles.shell} ${styles.section}`} aria-labelledby="collection-heading">
         <div className={styles.sectionHeader}>
           <h2 id="collection-heading" className={styles.heading}>{t("Shop by collection")}</h2>
-          <Link className={styles.textLink} href="/products">{t("All fragrances")} <ArrowRight aria-hidden="true" /></Link>
+          <Link prefetch={false} className={styles.textLink} href="/products">{t("All fragrances")} <ArrowRight aria-hidden="true" /></Link>
         </div>
         <div className={styles.collectionGrid}>
           {perfumeCategories.map((category, index) => {
             const image = resolveStorefrontImage(category.image);
             return (
-              <Link key={category.name} href={category.href.replace("/products?category=", "/collections/")} className={styles.collection}>
+              <Link prefetch={false} key={category.name} href={category.href.replace("/products?category=", "/collections/")} className={styles.collection}>
                 <div className={styles.collectionMedia}>
                   <Image src={image.src} alt="" fill sizes="(max-width: 767px) 46vw, (max-width: 1200px) 23vw, 300px" className={styles.photo} />
                 </div>
@@ -77,7 +77,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
         <div className={`${styles.shell} ${styles.section}`}>
           <div className={styles.sectionHeader}>
             <h2 id="featured-heading" className={styles.heading}>{featured.length || !selection.length ? t("Featured perfumes") : t("Explore our fragrances")}</h2>
-            {selection.length > 0 && <Link className={styles.textLink} href="/products">{t("View fragrances")} <ArrowRight aria-hidden="true" /></Link>}
+            {selection.length > 0 && <Link prefetch={false} className={styles.textLink} href="/products">{t("View fragrances")} <ArrowRight aria-hidden="true" /></Link>}
           </div>
           {selection.length ? (
             <div className={styles.productGrid}>
@@ -87,7 +87,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
           ) : (
             <div className={styles.empty}>
               <p>{t("Our perfumes will appear here when they’re available.")}</p>
-              <Link className={styles.textLink} href="#discovery">{t("Explore fragrance families")} <ArrowRight aria-hidden="true" /></Link>
+              <Link prefetch={false} className={styles.textLink} href="#discovery">{t("Explore fragrance families")} <ArrowRight aria-hidden="true" /></Link>
             </div>
           )}
         </div>
@@ -100,7 +100,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
         <div className={styles.storyCopy}>
           <h2 id="story-heading" className={styles.heading}>{locale === "ar" ? t("Fragrance as a form of memory") : <>Fragrance as a<br />form of memory.</>}</h2>
           <p>{t("Oud, amber and incense are part of the vocabulary of Arabian perfumery. Dar Al-Hazm brings these familiar notes into a contemporary fragrance house.")}</p>
-          <Link className={styles.textLink} href="/about">{t("Read our story")} <ArrowRight aria-hidden="true" /></Link>
+          <Link prefetch={false} className={styles.textLink} href="/about">{t("Read our story")} <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>
 
@@ -108,7 +108,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
         <div className={styles.sectionHeader}><h2 id="discovery-heading" className={styles.heading}>{t("Find your fragrance family")}</h2></div>
         <div className={styles.families}>
           {fragranceFamilies.map((family) => (
-            <Link key={family.name} href={`/products?fragrance=${family.name.toLowerCase()}`}>
+            <Link prefetch={false} key={family.name} href={`/products?fragrance=${family.name.toLowerCase()}`}>
               <h3>{t(family.name)}</h3><span>{t(family.note)}</span>
             </Link>
           ))}
@@ -118,7 +118,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
       <section className={styles.service} aria-label={t("Shopping and customer care")}>
         <ul className={styles.shell}>
           {serviceLinks.map(({ icon: Icon, title, text, href }) => (
-            <li key={title}><Icon aria-hidden="true" /><div><h3>{t(title)}</h3><p>{t(text)}</p>{title !== "Payment options" && <Link href={href}>{title === "Delivery in the UAE" ? t("Delivery information") : t("Contact us")}</Link>}</div></li>
+            <li key={title}><Icon aria-hidden="true" /><div><h3>{t(title)}</h3><p>{t(text)}</p>{title !== "Payment options" && <Link prefetch={false} href={href}>{title === "Delivery in the UAE" ? t("Delivery information") : t("Contact us")}</Link>}</div></li>
           ))}
         </ul>
       </section>

@@ -94,7 +94,7 @@ export default function Header() {
   return (
     <header data-storefront-navigation className="sticky top-0 z-50 border-b border-perfume-sand/70 bg-perfume-ivory/95 backdrop-blur-md">
       <div className="flex h-[30px] items-center justify-center bg-perfume-green px-3 text-center text-[9px] font-semibold uppercase tracking-[0.18em] text-perfume-ivory sm:text-[10px]">
-        <Link href="/delivery" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t("Delivery information for the UAE")}</Link>
+        <Link prefetch={false} href="/delivery" className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t("Delivery information for the UAE")}</Link>
       </div>
 
       <div className="relative mx-auto grid h-14 max-w-[1600px] grid-cols-[88px_minmax(0,1fr)_88px] items-center px-2 sm:h-[76px] sm:px-6 lg:h-[84px] lg:px-8 storefront-nav:flex storefront-nav:justify-between">
@@ -112,7 +112,7 @@ export default function Header() {
 
         <nav className="hidden min-w-0 flex-1 items-center gap-3 storefront-nav:flex 2xl:gap-5" aria-label={t("Primary")}>
           {primaryNavigation.map((item) => (
-            <Link
+            <Link prefetch={false}
               key={item.name}
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
@@ -127,7 +127,7 @@ export default function Header() {
           ))}
         </nav>
 
-        <Link
+        <Link prefetch={false}
           href="/"
           translate="no"
           className="relative col-start-2 row-start-1 flex min-h-11 flex-col items-center justify-center justify-self-center text-center leading-none storefront-nav:absolute storefront-nav:left-1/2 storefront-nav:-translate-x-1/2"
@@ -144,7 +144,7 @@ export default function Header() {
         <div className="col-start-3 row-start-1 ms-auto flex shrink-0 items-center gap-0 storefront-nav:ms-0">
           <nav className="me-3 hidden items-center gap-3 storefront-nav:flex 2xl:me-5 2xl:gap-4" aria-label={t("More")}>
             {secondaryNavigation.map((item) => (
-              <Link
+              <Link prefetch={false}
                 key={item.name}
                 href={item.href}
                 aria-current={isActive(item.href) ? "page" : undefined}
@@ -174,7 +174,7 @@ export default function Header() {
               <Search className="h-5 w-5" aria-hidden="true" />
             )}
           </button>
-          <Link href="/wishlist" className={`${iconLinkClass} hidden storefront-nav:flex`} aria-label={t("Wishlist") + (wishlistItems ? ` (${wishlistItems})` : "")}>
+          <Link prefetch={false} href="/wishlist" className={`${iconLinkClass} hidden storefront-nav:flex`} aria-label={t("Wishlist") + (wishlistItems ? ` (${wishlistItems})` : "")}>
             <Heart className="h-5 w-5" aria-hidden="true" />
             {wishlistItems > 0 && (
               <span className="absolute end-0.5 top-0.5 min-w-4 bg-perfume-gold px-1 text-center text-[9px] leading-4 text-white">
@@ -182,7 +182,7 @@ export default function Header() {
               </span>
             )}
           </Link>
-          <Link href="/cart" className={iconLinkClass} aria-label={t("Shopping bag") + (totalItems ? ` (${totalItems})` : "")}>
+          <Link prefetch={false} href="/cart" className={iconLinkClass} aria-label={t("Shopping bag") + (totalItems ? ` (${totalItems})` : "")}>
             <ShoppingBag className="h-5 w-5" aria-hidden="true" />
             {totalItems > 0 && (
               <span className="absolute end-0.5 top-0.5 min-w-4 bg-perfume-green px-1 text-center text-[9px] leading-4 text-white">
@@ -190,7 +190,7 @@ export default function Header() {
               </span>
             )}
           </Link>
-          <Link
+          <Link prefetch={false}
             href={accountHref}
             className={`${iconLinkClass} hidden storefront-nav:flex`}
             aria-label={isAdmin ? t("Admin Dashboard") : t("Your account")}
@@ -269,7 +269,7 @@ export default function Header() {
             <div className="mb-3 flex justify-start border-b border-perfume-sand pb-3"><LanguageSelector /></div>
             <nav className="flex flex-col" aria-label={t("Mobile navigation")}>
               {[...primaryNavigation, ...secondaryNavigation].map((item) => (
-                <Link
+                <Link prefetch={false}
                   key={item.name}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
@@ -279,9 +279,9 @@ export default function Header() {
                   {t(item.name)}
                 </Link>
               ))}
-              <Link href="/wishlist" onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 border-b border-perfume-sand py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
+              <Link prefetch={false} href="/wishlist" onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 border-b border-perfume-sand py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
                 <Heart className="h-4 w-4" aria-hidden="true" /> {t("Wishlist")}              </Link>
-              <Link href={accountHref} onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
+              <Link prefetch={false} href={accountHref} onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center gap-3 py-3 text-[12px] font-semibold uppercase tracking-[0.12em]">
                 <UserRound className="h-4 w-4" aria-hidden="true" /> {isAdmin ? t("Admin Dashboard") : t("Account")}
               </Link>
             </nav>
