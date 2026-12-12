@@ -70,3 +70,19 @@ export function storefrontMetadata(locale: Locale, path: string): Metadata {
     openGraph: { title, description, url, siteName: brand, locale: locale === "ar" ? "ar_AE" : "en_AE", type: "website" },
   };
 }
+
+export function collectionMetadata(locale: Locale, key: keyof typeof seoCollections, hasProducts: boolean): Metadata {
+  const base = storefrontMetadata(locale, "/collections/" + key);
+  if (base.title && typeof base.title === "object" && "default" in base.title) {
+    base.title = { absolute: base.title.default };
+  }
+  if (hasProducts) return base;
+
+  return {
+    ...base,
+    robots: { index: false, follow: false },
+    alternates: process.env.VERCEL_ENV === "preview"
+      ? base.alternates
+      : { canonical: base.alternates?.canonical },
+  };
+}

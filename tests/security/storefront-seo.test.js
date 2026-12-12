@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { middleware } from "@/src/middleware";
 import { indexingOrigin, isIndexableRequest } from "@/src/i18n/indexing";
-import { storefrontMetadata } from "@/src/i18n/seo";
+import { collectionMetadata, storefrontMetadata } from "@/src/i18n/seo";
 import { productGraph, serializeJsonLd, storefrontGraph } from "@/src/i18n/structured-data";
 import robots from "@/src/app/robots";
 
@@ -89,4 +89,22 @@ test("Draft and preview products cannot emit commercial markup, and eligible off
   expect(breadcrumb.itemListElement.at(-1)).toMatchObject({ item: origin + "/products/oud", name: product.name });
   expect(data).toMatchObject({ name: product.name, image: [origin + "/oud.webp"], offers: { price: 125, availability: "https://schema.org/InStock" } });
   expect(data).not.toHaveProperty("description");
+});
+
+test("Empty bilingual collections have reciprocal Preview alternates without becoming indexable", () => {
+  const path = "/collections/oud-attar";
+  process.env.SEO_INDEXING_ENABLED = "true";
+  process.env.VERCEL_ENV = "preview";
+  const en = collectionMetadata("en", "oud-attar", false);
+  const ar = collectionMetadata("ar", "oud-attar", false);
+  expect(en.robots).toEqual({ index: false, follow: false });
+  expect(ar.robots).toEqual(en.robots);
+  expect(en.alternates.canonical).toBe(path);
+  expect(ar.alternates.canonical).toBe("/ar" + path);
+  expect(ar.alternates.languages).toEqual(en.alternates.languages);
+  expect(ar.alternates.languages).toEqual({ "en-AE": path, "ar-AE": "/ar" + path, "x-default": path });
+
+  process.env.VERCEL_ENV = "production";
+  expect(collectionMetadata("ar", "oud-attar", false).alternates).toEqual({ canonical: "/ar" + path });
+  expect(collectionMetadata("ar", "oud-attar", true).robots.index).toBe(true);
 });

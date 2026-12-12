@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "@/src/i18n/client";
 import { routeLocale } from "@/src/i18n/server";
 import { translator } from "@/src/i18n/messages";
-import { storefrontMetadata } from "@/src/i18n/seo";
+import { collectionMetadata } from "@/src/i18n/seo";
 import { isCollectionKey, seoCollections } from "@/src/i18n/collections";
 import { readPublicCatalog } from "@/src/lib/public-catalog";
 import ProductCard from "@/src/components/product/ProductCard";
@@ -19,13 +19,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { collection } = await params;
   if (!isCollectionKey(collection)) notFound();
   const locale = await routeLocale(params);
-  const base = storefrontMetadata(locale, "/collections/" + collection);
-  const title = typeof base.title === "object" && base.title && "default" in base.title ? base.title.default : undefined;
-  if (title) base.title = { absolute: title };
-  if (PERFUME_PREVIEW_ENABLED || !(await readPublicCatalog(collection)).length) {
-    return { ...base, robots: { index: false, follow: false }, alternates: { canonical: base.alternates?.canonical } };
-  }
-  return base;
+  const hasProducts = !PERFUME_PREVIEW_ENABLED && (await readPublicCatalog(collection)).length > 0;
+  return collectionMetadata(locale, collection, hasProducts);
 }
 
 export default async function CollectionPage({ params }: Props) {

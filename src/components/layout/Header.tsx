@@ -131,12 +131,12 @@ export default function Header() {
           href="/"
           translate="no"
           className="relative col-start-2 row-start-1 flex min-h-11 flex-col items-center justify-center justify-self-center text-center leading-none storefront-nav:absolute storefront-nav:left-1/2 storefront-nav:-translate-x-1/2"
-          aria-label="DAR AL-HAZM PERFUME" lang="en" dir="ltr"
+          lang="en" dir="ltr"
         >
           <span className="block whitespace-nowrap font-cormorant text-[clamp(0.94rem,4.7vw,1.25rem)] font-semibold tracking-[0.07em] text-perfume-green sm:text-[23px]">
             DAR AL-HAZM
           </span>
-          <span className="mt-1 block text-[8px] font-bold uppercase tracking-[0.46em] text-perfume-gold">
+          <span className="mt-1 block text-[8px] font-bold uppercase tracking-[0.46em] text-[#72572F]">
             Perfume
           </span>
         </Link>
