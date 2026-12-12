@@ -10,7 +10,7 @@ The GitHub repository is `https://github.com/ashipurrahmanmojumder-maker/daralha
 
 - **Framework preset:** Next.js
 - **Root directory:** repository root (the folder containing `package.json`)
-- **Node.js:** 22.x
+- **Node.js:** 24.x, with 24.24.0 or newer required
 - **Package manager:** pnpm 10.14.0
 - **Install command:** `pnpm install --frozen-lockfile`
 - **Build command:** `pnpm build`

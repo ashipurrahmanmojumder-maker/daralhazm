@@ -4,7 +4,7 @@
 
 - Build a premium UAE perfume store in the existing Next.js App Router application. Use React, TypeScript, Tailwind, GraphQL Yoga, Apollo, Zustand, Prisma and Neon PostgreSQL. Preserve existing storefront, accounts, catalog, inventory, cart, checkout, payments, orders, delivery and admin workflows.
 - Keep storefront and dashboard routes in their existing route groups. Reuse shared components, brand tokens, server authorization and business logic. Build toward bilingual commerce, SEO, analytics and approved marketing integrations, including AI-assisted features.
-- Use Node.js 22.x and the pnpm version in package.json. Preserve pnpm-lock.yaml and use a frozen install. Check installed versions before dependency work.
+- Use Node.js 24.x at or above the approved security patch in .nvmrc, and the pnpm version in package.json. Preserve pnpm-lock.yaml and use a frozen install. Check installed versions before dependency work.
 
 ## Workflow and Git
 

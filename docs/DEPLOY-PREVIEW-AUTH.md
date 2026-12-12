@@ -12,7 +12,7 @@ The driver connects via outbound TLS TCP from Vercel Node Functions. It reuses o
 
 1. Prove certificate-validated authenticated PING using the actual isolated service. Confirm there is no endpoint or credential reuse. Test only synthetic keys under the Preview namespace and allow TTL cleanup.
 2. Run clients in independent Node processes against the same service. For a five-per-minute synthetic key, verify exactly five successes under concurrent calls, policy and namespace isolation, finite expiry and window recovery. Verify an invalid URI, missing service, timeout and failed response deny admission. Compare local and hosted command latency.
-3. Verify the patched hosted Node 22.x baseline, review and approve the exact candidate, and deploy under existing Vercel Authentication. Keep the known-good protected storefront deployment available.
+3. Verify the patched hosted Node 24.x runtime is 24.24.0 or newer, review and approve the exact candidate, and deploy under existing Vercel Authentication. Keep the known-good protected storefront deployment available.
 4. Exercise normal CSRF, session cookies, rate limiting and authorization, including anonymous and CUSTOMER rejection on administrator routes and order ownership checks. Keep noindex, payment and notification restrictions in place until each test is separately authorized.
 
 ## Preview administrator and functional test sequence
