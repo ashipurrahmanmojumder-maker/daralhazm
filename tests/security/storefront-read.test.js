@@ -21,9 +21,9 @@ test("optional metadata keeps a wrapped WebSocket failure useful without exposin
 });
 
 test("required catalog reads surface a plain error instead of leaking a transport object", async () => {
-  const log = jest.spyOn(console, "error").mockImplementation(() => {});
+  const log = jest.spyOn(process.stderr, "write").mockImplementation(() => {});
   class TransportEvent { constructor() { this.message = "private provider details"; } }
   const read = async () => { throw new TransportEvent(); };
   await expect(readRequiredStorefrontContent("home-catalog", read)).rejects.toThrow("The fragrance catalog couldn’t load.");
-  expect(log.mock.calls).toEqual([["[storefront-read]", { area: "home-catalog", reason: "unclassified" }]]);
+  expect(log.mock.calls).toEqual([["[storefront-read] home-catalog failed (unclassified)\n"]]);
 });

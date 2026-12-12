@@ -11,7 +11,7 @@ const prismaClientSingleton = () => {
   const connectionString = (process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED);
   
   if (!connectionString) {
-    throw new Error("DATABASE_URL is not set");
+    throw Object.assign(new Error("DATABASE_URL is not set"), { code: "DB_BINDING_MISSING" });
   }
 
 
@@ -22,7 +22,7 @@ const prismaClientSingleton = () => {
   if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname !== "/neondb" ||
       url.hostname.replace("-pooler.", ".") !== expectedHost || sslModes.length !== 1 ||
       !["require", "verify-full"].includes(sslModes[0])) {
-    throw new Error("Database endpoint or TLS configuration mismatch");
+    throw Object.assign(new Error("Database endpoint or TLS configuration mismatch"), { code: "DB_BINDING_MISMATCH" });
   }
 
   // Neon adapter with pooling for serverless stability

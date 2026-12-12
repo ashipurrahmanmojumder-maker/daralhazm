@@ -3,7 +3,7 @@ import "server-only";
 type StorefrontRead = "metadata" | "footer" | "home-catalog" | "public-catalog";
 
 function failureReason(error: unknown): string {
-  const safeCodes = /^(?:P\d{4}|28P01|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/;
+  const safeCodes = /^(?:P\d{4}|28P01|DB_BINDING_MISSING|DB_BINDING_MISMATCH|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/;
   let current: unknown = error;
   for (let depth = 0; depth < 4 && current && typeof current === "object"; depth += 1) {
     const failure = current as { code?: unknown; cause?: unknown; error?: unknown; type?: unknown; constructor?: { name?: string } };
@@ -31,7 +31,7 @@ export async function readRequiredStorefrontContent<T>(area: StorefrontRead, rea
   try {
     return await read();
   } catch (error) {
-    console.error("[storefront-read]", { area, reason: failureReason(error) });
+    process.stderr.write(`[storefront-read] ${area} failed (${failureReason(error)})\n`);
     throw new Error("The fragrance catalog couldn’t load.");
   }
 }

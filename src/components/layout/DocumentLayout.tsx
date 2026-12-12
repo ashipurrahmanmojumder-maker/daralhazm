@@ -2,6 +2,7 @@ import type React from "react";
 import { LocaleProvider } from "@/src/i18n/client";
 import { intlLocale, type Locale } from "@/src/i18n/locale";
 import type { Metadata, Viewport } from "next";
+import { storefrontMetadataBase } from "@/src/i18n/metadata-origin";
 import { Cormorant_Garamond, Manrope, Tajawal } from "next/font/google";
 import "@/src/app/globals.css";
 import { QueryProvider } from "@/src/providers/QueryProvider";
@@ -39,12 +40,7 @@ const tajawal = Tajawal({
 });
 
 export const documentMetadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    process.env.APP_URL ||
-    "http://localhost:3000",
-  ),
+  metadataBase: storefrontMetadataBase(),
 };
 
 export const documentViewport: Viewport = {
