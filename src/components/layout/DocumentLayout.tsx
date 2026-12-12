@@ -14,14 +14,14 @@ const cormorant = Cormorant_Garamond({
   style: ["normal"],
   variable: "--font-cormorant",
   display: "swap",
-  preload: true,
+  preload: false,
   fallback: ["Georgia", "serif"],
   adjustFontFallback: true,
 });
 
 const manrope = Manrope({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "variable",
   variable: "--font-manrope",
   display: "swap",
   preload: true,
@@ -34,7 +34,7 @@ const tajawal = Tajawal({
   weight: ["400", "500", "700"],
   variable: "--font-tajawal",
   display: "swap",
-  preload: true,
+  preload: false,
   fallback: ["Georgia", "serif"],
   adjustFontFallback: true,
 });

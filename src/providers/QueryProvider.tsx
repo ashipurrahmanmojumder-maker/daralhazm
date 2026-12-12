@@ -25,9 +25,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
   return (
     <ApolloProvider client={client}>
       <QueryClientProvider client={queryClient}>
-        <ScrollToTopWrapper>
-          <InnerProvider>{children}</InnerProvider>
-        </ScrollToTopWrapper>
+        <InnerProvider>{children}</InnerProvider>
         {/* <ReactQueryDevtools initialIsOpen={false} /> */}
       </QueryClientProvider>
     </ApolloProvider>

@@ -38,7 +38,7 @@ const nextConfig = {
       },
     ],
     formats: ["image/avif", "image/webp"], //  AVIF first for best compression
-    deviceSizes: [320, 640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    deviceSizes: [320, 432, 640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 31536000, //  Long cache for images
     dangerouslyAllowSVG: false, //  Disable for security unless absolutely needed

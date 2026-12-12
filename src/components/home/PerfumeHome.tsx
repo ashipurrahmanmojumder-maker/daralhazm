@@ -46,7 +46,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
           </div>
         </div>
         <div className={styles.heroMedia}>
-          <Image src={hero.src} alt="" fill priority sizes="(max-width: 767px) 100vw, 56vw" className={styles.photo} />
+          <Image src={hero.src} alt="" fill priority fetchPriority="high" sizes="(max-width: 767px) 100vw, 56vw" className={styles.photo} />
         </div>
       </section>
 
@@ -81,7 +81,7 @@ export default function PerfumeHome({ products, preview, locale }: { products: P
           </div>
           {selection.length ? (
             <div className={styles.productGrid}>
-              {!preview && <AnalyticsView event="view_item_list" lines={selection.map(product => ({ product, quantity: 1 }))} />}
+              {!preview && <AnalyticsView event="view_item_list" lines={selection.map(product => ({ product: { id: product.id, price: product.price }, quantity: 1 }))} />}
               {selection.map((product) => <ProductCard key={product.id} product={product} previewMode={preview} />)}
             </div>
           ) : (
