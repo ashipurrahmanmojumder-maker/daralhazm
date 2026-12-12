@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { redis } from "./redis";
+import { limitPreviewRequest } from "./preview-valkey";
 import { isPlaceholderDatabase, isPlaceholderRedis } from "./environment";
 export function createRateLimiter(
   limit: number,
@@ -22,6 +23,11 @@ export async function rateLimit(
   limit: number = 5,
   duration: `${number} m` = "5 m"
 ) {
+  const identifier = createHash("sha256").update(key).digest("hex");
+  if (process.env.VERCEL_ENV === "preview") {
+    return limitPreviewRequest(identifier, limit, Number(duration.split(" ")[0]));
+  }
+
   if (isPlaceholderRedis()) {
     if (isPlaceholderDatabase()) return true;
     throw new Error("Rate limiting service unavailable");
@@ -33,7 +39,6 @@ export async function rateLimit(
     limiter = createRateLimiter(limit, duration);
     limiters.set(policy, limiter);
   }
-  const identifier = createHash("sha256").update(key).digest("hex");
   const result = await limiter.limit(identifier);
   return result.success && result.reason !== "timeout";
 }

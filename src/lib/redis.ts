@@ -3,7 +3,21 @@ import { isPlaceholderRedis } from "./environment";
 
 let redisClient: Redis | undefined;
 
-export const redis = isPlaceholderRedis()
+const previewCache = {
+  async get<T>(key: string) {
+    return (await import("./preview-valkey")).previewCache.get<T>(key);
+  },
+  async set(key: string, value: unknown, options?: { ex?: number }) {
+    return (await import("./preview-valkey")).previewCache.set(key, value, options);
+  },
+  async del(...keys: string[]) {
+    return (await import("./preview-valkey")).previewCache.del(...keys);
+  },
+};
+
+export const redis = process.env.VERCEL_ENV === "preview"
+  ? previewCache as unknown as Redis
+  : isPlaceholderRedis()
   ? ({
       get: async () => null,
       set: async () => "OK",
