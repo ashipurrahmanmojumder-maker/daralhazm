@@ -1,10 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { GraphQLError } from "graphql";
 import { prisma } from "@/src/lib/db";
 import { isAdmin, validateAdmin } from "@/src/lib/isAdmin";
 import { catalogKeys, invalidateProducts, readCatalog } from "@/src/lib/catalog-cache";
 import { productGalleryError } from "@/src/lib/product-media";
 import { productImageOrder, saveProductGallery, type GalleryInput } from "@/src/lib/product-gallery-db";
 interface CreateProductInput {
-  id: string;
+  id?: string | null;
   name: string;
   slug: string;
   description: string;
@@ -132,17 +134,24 @@ export const ProductResolvers = {
           if (error) throw new Error(error);
         }
 
+        const { id, images, ...fields } = productData;
+        if (id !== undefined && (typeof id !== "string" || !id.trim() || id !== id.trim())) {
+          throw new GraphQLError("Product ID must be a non-empty string without surrounding whitespace.", {
+            extensions: { code: "BAD_USER_INPUT" },
+          });
+        }
+
         // Check duplicate slug
         const existing = await prisma.product.findUnique({
           where: { slug: productData.slug },
         });
         if (existing) throw new Error("Product with this slug already exists");
 
-        const { images, ...fields } = productData;
         const product = await prisma.$transaction(async tx => {
           const created = await tx.product.create({
             data: {
               ...fields,
+              id: id ?? randomUUID(),
               featuredImage: fields.featuredImage ?? 0,
               dimensions: productData?.dimensions
                 ? {
@@ -173,6 +182,10 @@ export const ProductResolvers = {
         await invalidateProducts();
         return product;
       } catch (error: any) {
+        if (error instanceof GraphQLError) throw error;
+        if (error.code === "P2011") {
+          throw new GraphQLError("Complete all required product fields.", { extensions: { code: "BAD_USER_INPUT" } });
+        }
         console.error("❌ Create Product Error:", error);
 
         // Provide specific error messages
@@ -257,6 +270,10 @@ export const ProductResolvers = {
 
         return updated;
       } catch (error: any) {
+        if (error instanceof GraphQLError) throw error;
+        if (error.code === "P2011") {
+          throw new GraphQLError("Complete all required product fields.", { extensions: { code: "BAD_USER_INPUT" } });
+        }
         console.error("❌ Update Product Error:", error);
 
         if (error.code === 'P2025') {

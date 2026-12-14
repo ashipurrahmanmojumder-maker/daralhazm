@@ -8,55 +8,69 @@ export const CREATE_ORDER = gql`
     }
   }
 `;
-export const GET_ORDER_BY_ID = gql`
-  query getOrderById($id: ID!, $email: String, $includeAnalytics: Boolean! = false) {
-    orderById(id: $id, email: $email) {
+const orderDetailFields = gql`
+  fragment OrderDetailFields on Order {
+    id
+    firstName
+    lastName
+    email
+    phone
+    address
+    city
+    emirate
+    postalCode
+    paymentMethod
+    paymentStatus
+    cardLast4
+    deliveryType
+    deliveryDate
+    deliveryTime
+    deliveryCost
+    codFee
+    discount
+    vatAmount
+    specialInstructions
+    status
+    totalAmount
+    createdAt
+    hasGiftCard
+    giftCardFee
+    giftCardSize
+    giftCardTheme
+    giftRecipient
+    giftSender
+    giftMessage
+    items {
       id
-      analyticsPurchase @include(if: $includeAnalytics) {
-        transaction_id currency value tax shipping
-        items { item_id price quantity discount }
-      }
-      firstName
-      lastName
-      email
-      phone
-      address
-      city
-      emirate
-      postalCode
-      paymentMethod
-      paymentStatus
-      cardLast4
-      deliveryType
-      deliveryDate
-      deliveryTime
-      deliveryCost
-      codFee
-      discount
-      vatAmount
-      specialInstructions
-      status
-      totalAmount
-      createdAt
-      hasGiftCard
-      giftCardFee
-      giftCardSize
-      giftCardTheme
-      giftRecipient
-      giftSender
-      giftMessage
-      items {
-        id
-        quantity
-        price
-        size
-        color
-        product {
-          name
-        }
+      quantity
+      price
+      size
+      color
+      product {
+        name
       }
     }
   }
+`;
+
+export const GET_ORDER_BY_ID = gql`
+  query getOrderById($id: ID!, $email: String) {
+    orderById(id: $id, email: $email) { ...OrderDetailFields }
+  }
+  ${orderDetailFields}
+`;
+
+export const GET_ORDER_BY_ID_WITH_ANALYTICS = gql`
+  query getOrderByIdWithAnalytics($id: ID!, $email: String) {
+    orderById(id: $id, email: $email) {
+      ...OrderDetailFields
+      analyticsPurchase {
+        transaction_id currency value tax shipping
+        items { item_id price quantity discount }
+      }
+    }
+  }
+  ${orderDetailFields}
 `;
 // export const GET_ORDER_BY_ID = gql`
 //   query GetOrderById($id: ID!) {

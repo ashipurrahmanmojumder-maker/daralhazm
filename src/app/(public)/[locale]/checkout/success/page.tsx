@@ -4,7 +4,7 @@ import { useTranslations } from "@/src/i18n/client";
 import { Suspense, useEffect, useState } from "react";
 import Link from "@/src/i18n/client";
 import { useSearchParams } from "next/navigation";
-import { GET_ORDER_BY_ID } from "@/src/modules/order/operations";
+import { GET_ORDER_BY_ID, GET_ORDER_BY_ID_WITH_ANALYTICS } from "@/src/modules/order/operations";
 import { GET_STORE_SETTINGS } from "@/src/modules/system/opration";
 import { useQuery } from "@apollo/client";
 import Loading from "@/src/components/layout/Loading";
@@ -30,8 +30,9 @@ function CheckoutSuccessContent() {
     setLookup({ id: orderId, email, includeAnalytics: canTrackAnalytics() });
   }, [orderId]);
 
-  const { data, loading, refetch } = useQuery(GET_ORDER_BY_ID, {
-    variables: { id: orderId, email: lookup?.email, includeAnalytics: lookup?.includeAnalytics ?? false },
+  const orderQuery = lookup?.includeAnalytics ? GET_ORDER_BY_ID_WITH_ANALYTICS : GET_ORDER_BY_ID;
+  const { data, loading, refetch } = useQuery(orderQuery, {
+    variables: { id: orderId, email: lookup?.email },
     skip: !orderId || lookup?.id !== orderId,
     fetchPolicy: "network-only",
   });
