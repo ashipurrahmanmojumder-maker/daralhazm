@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { Award, Loader2 } from "lucide-react";
 import { Button } from "../ui/button";
-import { useMutation, gql } from "@apollo/client";
+import { csrfFetch } from "@/src/lib/csrf-fetch";
 
-const CREATE_SUBSCRIBER = gql`
+const CREATE_SUBSCRIBER =`
   mutation CreateSubscriber($input: SubscribeInput!) {
     createSubscriber(input: $input) {
-      email
+      accepted
     }
   }
 `;
@@ -23,27 +23,28 @@ export default function Newsletter({ title, description }: NewsletterProps) {
     const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
     const [message, setMessage] = useState("");
 
-    const [createSubscriber] = useMutation(CREATE_SUBSCRIBER);
-
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!email) return;
 
         setStatus("loading");
         try {
-            await createSubscriber({
-                variables: {
-                    input: { email },
-                },
+            const response = await csrfFetch("/api/graphql", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ query: CREATE_SUBSCRIBER, variables: { input: { email } } }),
             });
+            const result = await response.json();
+            if (!response.ok || result.data?.createSubscriber?.accepted !== true) {
+                throw new Error("Subscription request failed.");
+            }
 
             setStatus("success");
-            setMessage("Thank you for subscribing!");
+            setMessage("Thank you. Your request was received.");
             setEmail("");
-        } catch (error: any) {
-            console.error("Subscription error:", error);
+        } catch {
             setStatus("error");
-            setMessage(error.message || "Something went wrong. Please try again.");
+            setMessage("We could not accept your request. Please try again.");
         } finally {
             setTimeout(() => {
                 if (status === "success" || status === "error") {

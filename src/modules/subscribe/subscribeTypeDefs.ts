@@ -1,20 +1,16 @@
 import { gql } from "@apollo/client";
 
 export const SubscribeTypeDefs = gql`
-  type Subscribe {
-    id: ID!
-    email: String!
+  type SubscriptionReceipt {
+    accepted: Boolean!
   }
 
   input SubscribeInput {
     email: String!
   }
 
-  type Query {
-    getSubscriber: Subscribe
-  }
   type Mutation {
-    createSubscriber(input: SubscribeInput!): Subscribe!
-    updateSubscriber(input: SubscribeInput!): Subscribe!
+    createSubscriber(input: SubscribeInput!): SubscriptionReceipt!
+    unsubscribeSubscriber(input: SubscribeInput!): SubscriptionReceipt!
   }
 `;
