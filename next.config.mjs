@@ -79,4 +79,11 @@ const nextConfig = {
   httpAgentOptions: { keepAlive: true }, //  Improves API performance
 };
 
-export default nextConfig;
+export default async function configureNext(phase) {
+  if (phase === "phase-development-server") {
+    const { assertDevelopmentDatabaseEnvironment } = await import("./scripts/verify-development-db.mjs");
+    assertDevelopmentDatabaseEnvironment(process.env);
+  }
+
+  return nextConfig;
+}

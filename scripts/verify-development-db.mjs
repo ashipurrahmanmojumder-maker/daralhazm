@@ -262,7 +262,32 @@ async function main() {
   if (failures.length) process.exitCode = 1;
 }
 
-export { queryFailure, validateUrl };
+function isLoopbackFixture(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "postgresql:" &&
+      (url.hostname === "127.0.0.1" || url.hostname === "[::1]") &&
+      url.port === "1" && !url.search && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
+function assertDevelopmentDatabaseEnvironment(env) {
+  // Fictional storefront fixtures may use inert URLs only when both are loopback.
+  if (env.NEXT_PUBLIC_PERFUME_PREVIEW === "true" && keys.every(key => isLoopbackFixture(env[key]))) return;
+
+  for (const key of keys) {
+    try {
+      validateUrl(key, env[key]);
+    } catch (error) {
+      if (!(error instanceof VerificationError)) throw error;
+      throw new Error("[development-db] " + key + ": " + error.message);
+    }
+  }
+}
+
+export { assertDevelopmentDatabaseEnvironment, queryFailure, validateUrl };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {

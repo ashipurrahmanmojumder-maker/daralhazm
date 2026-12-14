@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { queryFailure, validateUrl } from "./verify-development-db.mjs";
+import { assertDevelopmentDatabaseEnvironment, queryFailure, validateUrl } from "./verify-development-db.mjs";
 
 const secretMarker = "do-not-print-this";
 
@@ -54,4 +54,20 @@ test("rejects a different endpoint without echoing its URL", () => {
     () => validateUrl("DATABASE_URL", url),
     (error) => error.category === "configuration" && !error.message.includes(secretMarker),
   );
+});
+
+test("development startup rejects Preview and mixed bindings, including in fixture mode", () => {
+  const fixture = "postgresql://fixture:fixture@127.0.0.1:1/neondb";
+  const preview = "postgresql://neondb_owner:unit-test@ep-delicate-bird-bbixyhs1.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+  const pooled = "postgresql://neondb_owner:unit-test@ep-lucky-pine-bbofj4f1-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+  const direct = "postgresql://neondb_owner:unit-test@ep-lucky-pine-bbofj4f1.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+  assert.doesNotThrow(() => assertDevelopmentDatabaseEnvironment({ DATABASE_URL: pooled, DATABASE_URL_UNPOOLED: direct }));
+  assert.throws(() => assertDevelopmentDatabaseEnvironment({ DATABASE_URL: pooled, DATABASE_URL_UNPOOLED: preview }), /DATABASE_URL_UNPOOLED/);
+  assert.throws(() => assertDevelopmentDatabaseEnvironment({
+    NEXT_PUBLIC_PERFUME_PREVIEW: "true", DATABASE_URL: fixture, DATABASE_URL_UNPOOLED: preview,
+  }), /development-db/);
+  assert.doesNotThrow(() => assertDevelopmentDatabaseEnvironment({
+    NEXT_PUBLIC_PERFUME_PREVIEW: "true", DATABASE_URL: fixture, DATABASE_URL_UNPOOLED: fixture,
+  }));
+  assert.throws(() => assertDevelopmentDatabaseEnvironment({ DATABASE_URL: fixture, DATABASE_URL_UNPOOLED: fixture }), /development-db/);
 });
