@@ -1,7 +1,7 @@
 FROM node:24.24.0-alpine3.25 AS builder
 WORKDIR /builder
 RUN npm install -g pnpm@10.14.0
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 ARG NEXT_PUBLIC_URL
