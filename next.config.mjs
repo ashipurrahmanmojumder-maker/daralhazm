@@ -14,6 +14,7 @@ const nextConfig = {
       destination: source === "/" ? "/en" : "/en" + source,
     })) };
   },
+  ...(process.env.APP_DOCKER_BUILD === "1" && { output: "standalone" }),
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   webpack: (config) => {
     // This suppresses the "canvas" import error which is a dependency of react-pdf

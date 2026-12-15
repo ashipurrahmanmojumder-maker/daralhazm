@@ -1,4 +1,5 @@
 import "server-only";
+import { deploymentEnvironment, previewValkeyConnection } from "./deployment-environment.mjs";
 import Redis from "ioredis";
 import { randomUUID } from "node:crypto";
 
@@ -8,21 +9,14 @@ let client: Redis | undefined;
 let connecting: Promise<Redis> | undefined;
 
 function getClient(): Promise<Redis> {
-  if (process.env.VERCEL_ENV !== "preview") throw unavailable();
+  if (deploymentEnvironment() !== "preview") throw unavailable();
   if (client?.status === "ready") return Promise.resolve(client);
   if (connecting) return connecting;
 
-  const uri = process.env.PREVIEW_VALKEY_URL?.trim().replace(/^valkeys:/, "rediss:");
-  if (!uri || !URL.canParse(uri)) throw unavailable();
-  const target = new URL(uri);
-  if (target.protocol !== "rediss:" || !target.hostname.endsWith(".aivencloud.com") ||
-      !target.port || !target.username || !target.password || target.search || target.hash ||
-      !["", "/", "/0"].includes(target.pathname)) {
-    throw unavailable();
-  }
+  const { uri, hostname } = previewValkeyConnection();
 
   const next = new Redis(uri, {
-    tls: { servername: target.hostname, rejectUnauthorized: true, minVersion: "TLSv1.2" },
+    tls: { servername: hostname, rejectUnauthorized: true, minVersion: "TLSv1.2" },
     lazyConnect: true,
     connectTimeout: 2000,
     commandTimeout: 2000,

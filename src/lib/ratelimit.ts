@@ -1,4 +1,5 @@
 import "server-only";
+import { deploymentEnvironment } from "./deployment-environment.mjs";
 import { createHash } from "node:crypto";
 import { Ratelimit } from "@upstash/ratelimit";
 import { redis } from "./redis";
@@ -24,7 +25,7 @@ export async function rateLimit(
   duration: `${number} m` = "5 m"
 ) {
   const identifier = createHash("sha256").update(key).digest("hex");
-  if (process.env.VERCEL_ENV === "preview") {
+  if (deploymentEnvironment() === "preview") {
     return limitPreviewRequest(identifier, limit, Number(duration.split(" ")[0]));
   }
 

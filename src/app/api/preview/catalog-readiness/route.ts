@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/src/lib/deployment-environment.mjs";
 import { prisma } from "@/src/lib/db";
 import { readRequiredStorefrontContent } from "@/src/lib/storefront-read";
 
@@ -8,7 +9,7 @@ const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex
 let reportedNodeVersion = false;
 
 export async function GET() {
-  if (process.env.VERCEL_ENV !== "preview") {
+  if (deploymentEnvironment() !== "preview") {
     return new Response(null, { status: 404, headers });
   }
 

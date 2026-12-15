@@ -1,3 +1,4 @@
+import { databaseConnection } from "./deployment-environment.mjs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { neonConfig } from "@neondatabase/serverless";
@@ -7,37 +8,8 @@ import ws from "ws";
 // Node exposes its browser-compatible WebSocket implementation.
 neonConfig.webSocketConstructor = ws;
 
-const bindingError = (code: string) =>
-  Object.assign(new Error("Database endpoint or TLS configuration mismatch"), { code });
-
 const prismaClientSingleton = () => {
-  const isPreview = process.env.VERCEL_ENV === "preview";
-  // Give protected Preview its own runtime binding. Generic URLs can be
-  // supplied by project integrations and are also used by the Prisma CLI.
-  const connectionString = isPreview
-    ? process.env.PREVIEW_DATABASE_URL
-    : process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED;
-
-  if (!connectionString) {
-    throw Object.assign(new Error("DATABASE_URL is not set"), { code: "DB_BINDING_MISSING" });
-  }
-
-  const expectedHost = isPreview
-    ? "ep-delicate-bird-bbixyhs1-pooler.c-15.us-east-1.aws.neon.tech"
-    : process.env.VERCEL_ENV === "production"
-      ? "ep-twilight-tooth-bbz5j0ii.c-15.us-east-1.aws.neon.tech"
-      : "ep-lucky-pine-bbofj4f1.c-15.us-east-1.aws.neon.tech";
-  if (!URL.canParse(connectionString)) throw bindingError("DB_BINDING_URL");
-  const url = new URL(connectionString);
-  if (!["postgres:", "postgresql:"].includes(url.protocol)) throw bindingError("DB_BINDING_PROTOCOL");
-  if ((isPreview ? url.hostname : url.hostname.replace("-pooler.", ".")) !== expectedHost) {
-    throw bindingError("DB_BINDING_HOST");
-  }
-  if (url.pathname !== "/neondb") throw bindingError("DB_BINDING_DATABASE");
-  const sslModes = url.searchParams.getAll("sslmode");
-  if (sslModes.length !== 1 || !["require", "verify-full"].includes(sslModes[0])) {
-    throw bindingError("DB_BINDING_TLS");
-  }
+  const connectionString = databaseConnection();
 
   // Neon adapter with pooling for serverless stability
   const adapter = new PrismaNeon({ 

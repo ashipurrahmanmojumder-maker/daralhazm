@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "./deployment-environment.mjs";
 import { Redis } from "@upstash/redis";
 import { isPlaceholderRedis } from "./environment";
 
@@ -15,7 +16,7 @@ const previewCache = {
   },
 };
 
-export const redis = process.env.VERCEL_ENV === "preview"
+export const redis = deploymentEnvironment() === "preview"
   ? previewCache as unknown as Redis
   : isPlaceholderRedis()
   ? ({
