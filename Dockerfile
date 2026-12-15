@@ -7,7 +7,7 @@ COPY . .
 ARG NEXT_PUBLIC_URL
 ENV NEXT_PUBLIC_URL=$NEXT_PUBLIC_URL
 ENV APP_DOCKER_BUILD=1 APP_DEPLOYMENT_ENV=development NODE_ENV=production
-ENV DATABASE_URL=postgresql://localhost:5432/dar_al_hazm_build
+ENV DATABASE_URL=postgresql://localhost:5432/dar_al_hazm_build DATABASE_URL_UNPOOLED=postgresql://localhost:5432/dar_al_hazm_build
 RUN pnpm build
 
 FROM node:24.24.0-alpine3.25 AS runner
