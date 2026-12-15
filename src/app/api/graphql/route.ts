@@ -144,7 +144,12 @@ const handleGraphQLRequest = async (request: Request): Promise<Response> => {
       localApp && origin === localApp.origin &&
       localHosts.includes(localApp.hostname) && localHosts.includes(requestUrl.hostname) &&
       localApp.protocol === requestUrl.protocol && localApp.port === requestUrl.port;
-    if (origin && origin !== requestUrl.origin && !trustedLocalOrigin) {
+    // The portable gateway fixes the public HTTPS origin while Next listens on loopback.
+    const portablePreview = process.env.APP_DEPLOYMENT_ENV === "preview" && !process.env.VERCEL_ENV && !process.env.VERCEL;
+    const trustedPortableOrigin = localApp?.protocol === "https:" && origin === localApp.origin &&
+      request.headers.get("x-forwarded-host") === localApp.host && request.headers.get("x-forwarded-proto") === "https";
+    const trustedOrigin = portablePreview ? trustedPortableOrigin : origin === requestUrl.origin || trustedLocalOrigin;
+    if (origin && !trustedOrigin) {
       return Response.json({ errors: [{ message: "Cross-origin requests are forbidden" }] }, { status: 403 });
     }
     const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();

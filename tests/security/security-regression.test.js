@@ -779,6 +779,27 @@ describe("REST and GraphQL authorization", () => {
     expect(getSessionUserId).not.toHaveBeenCalled();
   });
 
+  test("portable Preview admits only the configured HTTPS browser origin forwarded by its gateway", async () => {
+    const env = process.env;
+    process.env = { ...env, APP_DEPLOYMENT_ENV: "preview", VERCEL_ENV: "", VERCEL: "", APP_URL: "https://preview.example.invalid" };
+    try {
+      rateLimit.mockResolvedValue(true);
+      const send = (origin, host = "preview.example.invalid") => graphqlRequest(new Request("https://127.0.0.1:3100/api/graphql", {
+        method: "POST", headers: { "content-type": "application/json", origin, "x-forwarded-host": host, "x-forwarded-proto": "https" },
+        body: JSON.stringify({ query: "{ __typename }" }),
+      }));
+      expect((await send("https://foreign.example.invalid")).status).toBe(403);
+      expect((await send("https://127.0.0.1:3100")).status).toBe(403);
+      expect((await send("https://preview.example.invalid", "foreign.example.invalid")).status).toBe(403);
+      expect(getSessionUserId).not.toHaveBeenCalled();
+      const allowed = await send("https://preview.example.invalid");
+      expect(allowed.status).toBe(200);
+      expect(await allowed.json()).toEqual({ data: { __typename: "Query" } });
+    } finally {
+      process.env = env;
+    }
+  });
+
   test("serves guest order tracking only when the server verifies the order email", async () => {
     const errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
     prisma.order.findUnique.mockResolvedValue(orderRecord({
