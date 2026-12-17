@@ -15,6 +15,7 @@ beforeEach(() => {
     connect: jest.fn().mockResolvedValue(undefined),
     disconnect: jest.fn(),
     eval: jest.fn().mockResolvedValue(1),
+    ping: jest.fn().mockResolvedValue("PONG"),
     get: jest.fn(),
     set: jest.fn().mockResolvedValue("OK"),
     del: jest.fn().mockResolvedValue(2),
@@ -85,4 +86,15 @@ test("the application limiter uses Preview Valkey even when Upstash placeholders
   const hash = createHash("sha256").update(identifier).digest("hex");
   await expect(rateLimit(identifier, 5, "1 m")).resolves.toBe(true);
   expect(client.eval.mock.calls[0][2]).toBe("daralhazm:preview:v1:rl:5:1:" + hash);
+});
+
+test("readiness uses PING only and rejects non-PONG responses", async () => {
+  await expect(adapter.pingPreviewValkey()).resolves.toBeUndefined();
+  expect(client.ping).toHaveBeenCalledTimes(1);
+  expect(client.eval).not.toHaveBeenCalled();
+  expect(client.set).not.toHaveBeenCalled();
+  expect(client.del).not.toHaveBeenCalled();
+  client.ping.mockResolvedValueOnce("unexpected").mockRejectedValueOnce(new Error("private URI"));
+  await expect(adapter.pingPreviewValkey()).rejects.toThrow("Preview Valkey service unavailable");
+  await expect(adapter.pingPreviewValkey()).rejects.toThrow("Preview Valkey service unavailable");
 });

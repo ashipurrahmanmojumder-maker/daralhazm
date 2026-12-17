@@ -49,6 +49,10 @@ async function run<T>(command: (connection: Redis) => Promise<T>): Promise<T> {
   }
 }
 
+export async function pingPreviewValkey(): Promise<void> {
+  if (await run(conn => conn.ping()) !== "PONG") throw unavailable();
+}
+
 // Valkey time and one atomic script keep the window consistent across instances.
 const slidingWindow = `
 local time = redis.call('TIME')
