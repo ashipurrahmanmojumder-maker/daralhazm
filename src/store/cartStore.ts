@@ -14,7 +14,7 @@ interface CartStore {
   couponDiscount: number;
   addItem: (product: Product, quantity?: number) => AddItemResult;
   removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  updateQuantity: (productId: string, quantity: number, availableQuantity?: number) => void;
   clearCart: () => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
@@ -38,6 +38,13 @@ export const useCartStore = create<CartStore>()(
           };
         }
 
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
+          return { success: false, message: "Enter a positive whole-number quantity." };
+        }
+        if (!Number.isSafeInteger(product.quantity) || product.quantity < 0) {
+          return { success: false, message: "Stock availability could not be verified." };
+        }
+
         let result = { success: true, message: "Item added to cart" };
 
         set((state) => {
@@ -47,6 +54,12 @@ export const useCartStore = create<CartStore>()(
 
           if (existingItem) {
             const newQuantity = existingItem.quantity + quantity;
+
+            if (!Number.isSafeInteger(existingItem.quantity) || existingItem.quantity < 1 ||
+                !Number.isSafeInteger(newQuantity)) {
+              result = { success: false, message: "Remove the invalid cart item and add it again." };
+              return state;
+            }
 
             if (newQuantity > product.quantity) {
               result = {
@@ -61,7 +74,7 @@ export const useCartStore = create<CartStore>()(
               couponDiscount: 0,
               items: state.items.map((item) =>
                 item.product.id === product.id
-                  ? { ...item, quantity: newQuantity }
+                  ? { ...item, product: { ...item.product, quantity: product.quantity }, quantity: newQuantity }
                   : item
               ),
             };
@@ -96,18 +109,23 @@ export const useCartStore = create<CartStore>()(
         if (removed) trackItems("remove_from_cart", [removed]);
       },
 
-      updateQuantity: (productId, quantity) => {
-        if (quantity <= 0) {
+      updateQuantity: (productId, quantity, availableQuantity) => {
+        if (!Number.isSafeInteger(quantity) || quantity < 0) return;
+        // Preserve the existing explicit zero-to-remove behavior.
+        if (quantity === 0) {
           get().removeItem(productId);
           return;
         }
 
         const previous = get().items.find(item => item.product.id === productId);
+        if (!previous || previous.product.id.startsWith("preview-")) return;
+        const stock = availableQuantity ?? previous.product.quantity;
+        if (!Number.isSafeInteger(stock) || stock < 0 || quantity > stock) return;
         set((state) => ({
           appliedCoupon: null,
           couponDiscount: 0,
           items: state.items.map((item) =>
-            item.product.id === productId ? { ...item, quantity } : item
+            item.product.id === productId ? { ...item, product: { ...item.product, quantity: stock }, quantity } : item
           ),
         }));
         const delta = previous ? quantity - previous.quantity : 0;

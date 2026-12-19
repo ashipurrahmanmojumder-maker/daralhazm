@@ -31,7 +31,7 @@ export default function CartItem({ item, issue, availableQuantity, handleUpdateQ
       {issue && <p className="mt-2 text-sm text-red-800" role="status">{issue}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="flex items-center border border-perfume-sand" role="group" aria-label={`Quantity for ${product.name}`}>
-          <button type="button" className="grid size-11 place-items-center disabled:opacity-40" aria-label={t("Decrease quantity")} disabled={quantity <= 1} onClick={() => handleUpdateQuantity(product.id, quantity - 1)}><Minus size={15} aria-hidden="true" /></button>
+          <button type="button" className="grid size-11 place-items-center disabled:opacity-40" aria-label={t("Decrease quantity")} disabled={quantity <= 1 || max < 1} onClick={() => handleUpdateQuantity(product.id, Math.min(quantity - 1, max))}><Minus size={15} aria-hidden="true" /></button>
           <output className="w-8 text-center" aria-live="polite">{quantity}</output>
           <button type="button" className="grid size-11 place-items-center disabled:opacity-40" aria-label={t("Increase quantity")} disabled={quantity >= max || Boolean(issue)} onClick={() => handleUpdateQuantity(product.id, quantity + 1)}><Plus size={15} aria-hidden="true" /></button>
         </div>

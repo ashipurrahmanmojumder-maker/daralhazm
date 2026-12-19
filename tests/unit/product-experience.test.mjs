@@ -26,3 +26,19 @@ test("notes require an explicit level and keep authored text", () => {
   assert.deepEqual(fragrancePyramid(["Woody", "Base: Oud", "Top: Rose", "Heart: ", "top: Saffron"]),
     [{ name: "Top", notes: ["Rose", "Saffron"] }, { name: "Base", notes: ["Oud"] }]);
 });
+
+test("spray perfumes and attar are separate storefront collections", () => {
+  const products = [
+    ...fixtures,
+    { ...fixtures[1], id: "p", category: "Perfume" },
+    { ...fixtures[1], id: "e", category: "EAU DE PARFUM" },
+    { ...fixtures[1], id: "x", category: "Extrait de Parfum" },
+    { ...fixtures[1], id: "b", category: "Bakhoor" },
+    { ...fixtures[1], id: "g", category: "Gift Set" },
+  ];
+  const ids = (category) => filterCatalog(products, { ...empty, category }).map(p => p.id).sort();
+  assert.deepEqual(ids("perfumes"), ["e", "p", "x"]);
+  assert.deepEqual(ids("oud-attar"), ["a", "z"]);
+  assert.deepEqual(ids("bakhoor"), ["b"]);
+  assert.deepEqual(ids("gift-sets"), ["g"]);
+});

@@ -791,3 +791,10 @@ The current audit reported 11 moderate findings across seven advisories and zero
 
 - Reviewed six local commit groups against the exact synchronization plan. This public projection preserves the approved baseline and the storefront onward. Earlier local operational notes remain outside the published candidate.
 - Publishing requires separate approval of the exact commit and fresh external deployment-trigger verification.
+
+## Protected Preview functional QA correction (2026-12-19, UAE)
+
+- Prepared a review-only candidate from the approved connectivity baseline. Spray perfumes no longer include Attar in the shared collection aliases; Oud & Attar, Bakhoor and Gift Sets are unchanged.
+- Cart adds reject non-positive, fractional, non-finite and unsafe integer quantities, malformed stock and invalid accumulated quantities. Direct updates enforce whole-number quantities and the latest available stock (or the stored catalog snapshot), retain explicit zero-to-remove behavior, and leave items, coupons and analytics unchanged on rejection. The bag rechecks invalid persisted quantities before allowing checkout. Server-authoritative price, inventory and order validation are unchanged.
+- Added a native collection regression test and focused Jest cart tests. The local Node 24 native collection tests and an isolated cart state/analytics-stub harness passed 24 checks total. Dependency-based Jest, project TypeScript, Docker and protected browser regression validation remain pending; this checkpoint is not approved for deployment.
+- Added an exact Vercel Git deployment exclusion for the new review branch. No dependencies, migrations, database data, provider settings, deployment, orders or payments were changed.

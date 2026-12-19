@@ -36,6 +36,7 @@ export default function CartPage() {
   const availability = items.map(({ product, quantity }) => {
     const current = stock.data?.find((entry) => entry.id === product.id);
     if (product.id.startsWith("preview-")) return "This preview item is unavailable for purchase.";
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return "Remove the invalid cart item and add it again.";
     if (!stock.data) return null;
     if (!current || current.quantity < quantity) return "The requested quantity is unavailable.";
     if (current.price !== product.price) return "The price has changed. Remove this item and add it again from the catalog.";
@@ -54,7 +55,7 @@ export default function CartPage() {
         <section aria-label={t("Items in your bag")} className="shopping-panel divide-y divide-perfume-sand">
           {items.map((item, index) => <CartItem key={item.product.id} item={item} issue={availability[index]}
             availableQuantity={stock.data?.find((p) => p.id === item.product.id)?.quantity}
-            handleUpdateQuantity={updateQuantity} handleRemoveItem={removeItem} />)}
+            handleUpdateQuantity={(id, quantity) => updateQuantity(id, quantity, stock.data?.find((p) => p.id === id)?.quantity)} handleRemoveItem={removeItem} />)}
         </section>
         <aside aria-labelledby="bag-summary" className="shopping-panel self-start p-5 sm:p-7">
           <h2 id="bag-summary" className="font-cormorant text-3xl font-semibold">{t("Bag summary")}</h2>

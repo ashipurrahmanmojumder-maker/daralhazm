@@ -12,7 +12,7 @@ export const collectionOptions = [
   ["bakhoor", "Bakhoor"], ["gift-sets", "Gift Sets"],
 ];
 export const categoryAliases: Record<string, string[]> = {
-  perfumes: ["perfume", "perfumes", "eau de parfum", "extrait de parfum", "attar"],
+  perfumes: ["perfume", "perfumes", "eau de parfum", "extrait de parfum"],
   "oud-attar": ["oud", "attar", "oud & attar", "oud and attar"],
   bakhoor: ["bakhoor"],
   "gift-sets": ["discovery set", "luxury gift set", "gift set", "gift sets"],
