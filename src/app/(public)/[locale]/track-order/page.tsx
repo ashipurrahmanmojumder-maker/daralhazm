@@ -20,6 +20,7 @@ import {
   Copy,
 } from "lucide-react";
 
+import { matchesTrackingRequest, trackingReference, trackingSteps } from "@/src/lib/order-presentation";
 import { GET_ORDER_BY_ID } from "@/src/modules/order/operations";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
@@ -58,15 +59,11 @@ interface OrderDetails {
 }
 
 // --- Order Status Logic ---
-const STEPS = [
-  { id: "PENDING", label: "Order Placed", icon: Calendar },
-  { id: "PROCESSING", label: "Processing", icon: Package },
-  { id: "SHIPPED", label: "On the Way", icon: Truck },
-  { id: "DELIVERED", label: "Delivered", icon: CheckCircle },
-];
+const stepIcons = { PENDING: Calendar, PROCESSING: Package, SHIPPED: Truck, DELIVERED: CheckCircle };
+const STEPS = trackingSteps.map(step => ({ ...step, icon: stepIcons[step.id] }));
 
 const getStepStatus = (currentStatus: string, stepId: string) => {
-  const statusOrder = ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED"];
+  const statusOrder: string[] = STEPS.map(step => step.id);
   const currentIndex = statusOrder.indexOf(currentStatus.toUpperCase());
   const stepIndex = statusOrder.indexOf(stepId);
 
@@ -79,6 +76,7 @@ const getStepStatus = (currentStatus: string, stepId: string) => {
 // --- Components ---
 
 const StatusBadge = ({ status }: { status: string }) => {
+  const t = useTranslations();
   const s = status.toUpperCase();
   let styles = "bg-muted text-muted-foreground border-border";
   let icon = AlertCircle;
@@ -104,7 +102,7 @@ const StatusBadge = ({ status }: { status: string }) => {
       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${styles}`}
     >
       <Icon className="w-3.5 h-3.5" />
-      {status}
+      {t(s)}
     </span>
   );
 };
@@ -124,7 +122,8 @@ function TrackOrderContent(): JSX.Element {
   // Prefill from URL
   useEffect(() => {
     const paramId = searchParams?.get("orderId");
-    if (paramId) setOrderId(paramId);
+    setRequest(null);
+    setOrderId(trackingReference(paramId ?? ""));
   }, [searchParams]);
 
   // Query
@@ -141,27 +140,30 @@ function TrackOrderContent(): JSX.Element {
   });
 
   const orderDetails: OrderDetails | null = data?.orderById || null;
-  const isEmailMatch =
-    orderDetails?.email.toLowerCase() === request?.email.toLowerCase();
+  const isEmailMatch = matchesTrackingRequest(request, orderDetails);
 
   // Error Handling
   const showError = hasSearched && !loading && (Boolean(queryError) || !orderDetails || !isEmailMatch);
-  const errorMessage = queryError ? "Tracking is temporarily unavailable. Please try again." : "We could not find an order with those details. Check the reference and email address.";
+  const errorMessage = queryError?.networkError ? "Tracking is temporarily unavailable. Please try again." : "We could not find an order with those details. Check the reference and email address.";
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!orderId.trim() || !email.trim()) {
-      toast.error("Please fill in both fields");
+      toast.error(t("Please fill in both fields"));
       return;
     }
-    const next = { id: orderId.trim(), email: email.trim() };
-    if (request?.id === next.id && request.email === next.email) void refetch(next);
+    const next = { id: trackingReference(orderId), email: email.trim() };
+    if (request?.id === next.id && request.email === next.email) void refetch(next).catch(() => { /* useQuery renders the error below. */ });
     else setRequest(next);
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard");
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(t("Copied to clipboard"));
+    } catch {
+      toast.error(t("Select and copy the order reference manually."));
+    }
   };
 
   return (
@@ -187,13 +189,14 @@ function TrackOrderContent(): JSX.Element {
           transition={{ delay: 0.1 }}
           className="shopping-panel max-w-xl mx-auto p-5 md:p-8"
         >
+          <p className="mb-4 text-sm text-muted-foreground">{t("For guest orders, sign out and use the full reference and email from checkout.")}</p>
           <form onSubmit={handleSearch} className="space-y-6">
             <div className="space-y-4">
               <Input
                 label={t("Order reference")}
                 value={orderId}
-                onChange={(e) => setOrderId(e.target.value)}
-                placeholder="e.g., ORD-123456"
+                onChange={(e) => { setRequest(null); setOrderId(e.target.value); }}
+                placeholder={t("Full order reference")}
                 className="bg-background"
                 required
               />
@@ -202,7 +205,7 @@ function TrackOrderContent(): JSX.Element {
                 autoComplete="email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setRequest(null); setEmail(e.target.value); }}
                 placeholder={t("used during checkout")}
                 className="bg-background"
                 required
@@ -244,7 +247,7 @@ function TrackOrderContent(): JSX.Element {
 
         {/* Results Section */}
         <AnimatePresence>
-          {orderDetails && isEmailMatch && !loading && (
+          {orderDetails && isEmailMatch && !loading && !queryError && (
             <motion.div
               initial={{ opacity: 0, y: 40 }}
               animate={{ opacity: 1, y: 0 }}
@@ -256,21 +259,22 @@ function TrackOrderContent(): JSX.Element {
                   <div>
                     <div className="mb-1 flex min-w-0 flex-wrap items-center gap-3">
                       <h2 className="min-w-0 break-words text-xl font-bold font-cormorant text-foreground">
-                        Order #{orderDetails.id}
+                        {t("Order #")} <bdi dir="ltr" className="break-all">{orderDetails.id}</bdi>
                       </h2>
                       <StatusBadge status={orderDetails.status} />
                     </div>
                     <p className="text-sm text-muted-foreground flex items-center gap-2">{t("Placed on")}{" "}
                       {formatDate(orderDetails.createdAt)}
                       <button
-                        onClick={() => copyToClipboard(orderDetails.id)}
+                        aria-label={t("Copy order reference")}
+                        onClick={() => void copyToClipboard(orderDetails.id)}
                         className="hover:text-primary transition-colors"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
                     </p>
                   </div>
-                  <div className="text-left md:text-right">
+                  <div className="text-start md:text-end">
                     <p className="text-sm text-muted-foreground">{t("Total Amount")}                    </p>
                     <p className="text-2xl font-bold text-primary">
                       <bdi>{formatPrice(orderDetails.totalAmount)}</bdi>
@@ -281,10 +285,10 @@ function TrackOrderContent(): JSX.Element {
                 {/* Progress Stepper */}
                 <div className="relative">
                   <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-muted hidden md:block" />
-                  <div className="absolute left-6 top-0 h-full w-1 bg-muted md:hidden" />{" "}
+                  <div className="absolute start-6 top-0 h-full w-1 bg-muted md:hidden" />{" "}
                   {/* Vertical line for mobile */}
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-8 md:gap-4 relative">
-                    {STEPS.map((step, index) => {
+                    {STEPS.map((step) => {
                       const status = getStepStatus(
                         orderDetails.status,
                         step.id
@@ -312,15 +316,15 @@ function TrackOrderContent(): JSX.Element {
                           >
                             <step.icon className="w-5 h-5" />
                           </div>
-                          <div className="text-left md:text-center pt-2 md:pt-0">
+                          <div className="text-start md:text-center pt-2 md:pt-0">
                             <p
                               className={`font-semibold text-sm ${
                                 isCurrent ? "text-primary" : "text-foreground"
                               }`}
                             >
-                              {step.label}
+                              {t(step.label)}
                             </p>
-                            {isCurrent && !isCancelled && (
+                            {isCurrent && step.id !== "DELIVERED" && !isCancelled && (
                               <p className="text-xs text-primary animate-pulse font-medium">{t("In Progress")}                              </p>
                             )}
                           </div>
@@ -394,7 +398,7 @@ function TrackOrderContent(): JSX.Element {
                         <p className="font-medium text-foreground flex items-center gap-2">
                           {orderDetails.deliveryDate
                             ? formatDate(orderDetails.deliveryDate)
-                            : "Pending Schedule"}
+                            : t("Pending Schedule")}
                         </p>
                       </div>
                       <div className="space-y-1">
@@ -468,7 +472,7 @@ function TrackOrderContent(): JSX.Element {
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
-                        {t(orderDetails.paymentStatus)}
+                        {t(orderDetails.paymentStatus || "Unknown")}
                       </span>
                     </div>
                   </div>

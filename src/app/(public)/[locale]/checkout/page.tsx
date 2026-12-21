@@ -1,7 +1,7 @@
 "use client";
 
 import AnalyticsView from "@/src/components/layout/AnalyticsView";
-import { useTranslations } from "@/src/i18n/client";
+import Link, { useTranslations } from "@/src/i18n/client";
 import { useMemo, Suspense, useState } from "react";
 import dynamic from "next/dynamic";
 import { useCheckout } from "@/src/hooks/useCheckout";
@@ -49,7 +49,7 @@ export default function CheckoutPage() {
   const t = useTranslations();
   const [isGiftCardModalOpen, setGiftCardModalOpen] = useState(false);
   const { items } = useCartStore();
-  const { data: user } = useAuth();
+  const { data: user, isFetching, isError, refetch } = useAuth({ refetchOnMount: "always" });
   const userId = user?.id;
 
   const {
@@ -85,6 +85,23 @@ export default function CheckoutPage() {
 
   if (items.length === 0) return <EmptyCart />;
 
+  // The session endpoint returns null for a confirmed guest. A failed or
+  // pending request must never be interpreted as consent to guest checkout.
+  if (isError || isFetching || user === undefined) {
+    return (
+      <div className="shopping-experience min-h-[60vh] py-12 text-center">
+        {isError ? (
+          <div role="alert">
+            <p>{t("We could not verify your session.")}</p>
+            <button type="button" className="min-h-11 underline" onClick={() => void refetch()}>
+              {t("Try again")}
+            </button>
+          </div>
+        ) : <p role="status">{t("Checking your session…")}</p>}
+      </div>
+    );
+  }
+
   if (!settings) return <div className="shopping-experience min-h-[65vh] px-5 py-10 sm:px-10">
     <div className="mx-auto max-w-3xl"><CheckoutHeader />
       <div className="shopping-panel p-6">
@@ -110,27 +127,16 @@ export default function CheckoutPage() {
           settings={settings}
         />
 
-        {/* Guest Checkout Notice */}
-        <div className="mb-6 p-4 bg-card border border-border rounded-lg shadow-sm">
-          <div className="flex items-center">
-            <svg
-              className="h-5 w-5 text-primary flex-shrink-0"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path
-                fillRule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <div className="ml-3">
-              <h3 className="text-sm font-semibold text-foreground">{t("Guest checkout available")}              </h3>
-              <div className="mt-1 text-sm text-muted-foreground">
-                <p>{t("You can check out without an account. Keep your order reference to track your order.")}                </p>
-              </div>
-            </div>
-          </div>
+        <div className="mb-6 rounded-lg border border-border bg-card p-4 text-sm">
+          {userId ? (
+            <p>{t("This order will appear in My Orders.")}</p>
+          ) : (
+            <>
+              <h3 className="font-semibold">{t("Checking out as a guest")}</h3>
+              <p className="mt-1">{t("Keep your full order reference and checkout email. Guest orders do not appear in My Orders.")}</p>
+              <Link className="inline-block py-2 underline" href="/auth/login">{t("Sign in")}</Link>
+            </>
+          )}
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 lg:gap-8">

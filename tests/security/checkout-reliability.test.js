@@ -44,6 +44,7 @@ test("an immediate second checkout submission cannot create another order", asyn
 
   const pending = handleSubmit(details);
   await handleSubmit(details);
+  await Promise.resolve();
   expect(createOrder).toHaveBeenCalledTimes(1);
   finish(orderResponse);
   await pending;
@@ -75,3 +76,20 @@ test("a lost order response retries with the original checkout attempt", async (
   expect(createOrder.mock.calls[0][0].variables.input.checkoutAttemptId)
     .toEqual(createOrder.mock.calls[1][0].variables.input.checkoutAttemptId);
 });
+
+test.each([["customer-1", false], [undefined, true]])(
+  "COD preserves account intent and ignores repeat submits during navigation (%s)",
+  async (userId, isGuest) => {
+    const createOrder = jest.fn().mockResolvedValue(orderResponse);
+    useMutation.mockReturnValue([createOrder, {}]);
+    const { handleSubmit } = useCheckout(userId);
+    const data = { ...details, paymentMethod: "COD" };
+    await handleSubmit(data);
+    await handleSubmit(data);
+    expect(createOrder).toHaveBeenCalledTimes(1);
+    const input = createOrder.mock.calls[0][0].variables.input;
+    expect(input.isGuest).toBe(isGuest);
+    expect(input.userId).toBe(userId);
+    expect(csrfFetch).not.toHaveBeenCalled();
+  },
+);

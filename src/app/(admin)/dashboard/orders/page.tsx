@@ -41,6 +41,8 @@ const GET_ORDERS = gql`
       firstName
       lastName
       totalAmount
+      paymentMethod
+      paymentStatus
       status
       createdAt
       deliveryDate
@@ -54,6 +56,8 @@ interface Order {
   firstName: string;
   lastName: string;
   totalAmount: number;
+  paymentMethod: string;
+  paymentStatus: string | null;
   status: string;
   createdAt: string;
   deliveryDate: string;
@@ -120,20 +124,22 @@ export default function OrdersPage() {
   const {
     data: ordersData,
     loading: ordersLoading,
+    error: ordersError,
     refetch: refetchOrders,
-  } = useQuery(GET_ORDERS, { notifyOnNetworkStatusChange: true });
+  } = useQuery(GET_ORDERS, { notifyOnNetworkStatusChange: true, fetchPolicy: "no-cache" });
 
   const {
     data: statsData,
     loading: statsLoading,
+    error: statsError,
     refetch: refetchStats,
-  } = useQuery(ORDER_STATS, { notifyOnNetworkStatusChange: true });
+  } = useQuery(ORDER_STATS, { notifyOnNetworkStatusChange: true, fetchPolicy: "no-cache" });
 
   const orderStats = statsData?.orderStats;
 
   // Handlers
   const handleRefresh = async () => {
-    await Promise.all([refetchOrders(), refetchStats()]);
+    await Promise.allSettled([refetchOrders(), refetchStats()]);
   };
 
   // Filter Logic
@@ -165,6 +171,14 @@ export default function OrdersPage() {
   }, [filteredOrders, currentPage]);
 
   const isLoading = ordersLoading || statsLoading;
+  if (ordersError || statsError) {
+    return (
+      <div role="alert" className="space-y-4 p-6">
+        <p>Order data could not be loaded.</p>
+        <Button disabled={isLoading} onClick={handleRefresh}>Retry</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 p-1">
@@ -269,14 +283,14 @@ export default function OrdersPage() {
             placeholder="Search by Order ID or Customer Name..."
             className="w-full pl-10 pr-4 py-2 bg-background border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all placeholder:text-muted-foreground/70"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
           />
         </div>
         <div className="relative min-w-[180px]">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
             className="w-full pl-10 pr-8 py-2 bg-background border border-border rounded-lg text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer text-foreground"
           >
             <option value="all">All Statuses</option>
@@ -349,10 +363,13 @@ export default function OrdersPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <StatusBadge status={order.status} />
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {order.paymentMethod} · {order.paymentStatus ?? "Unknown"}
+                      </p>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-sm font-semibold text-foreground">
-                        AED {order.totalAmount.toLocaleString()}
+                        AED {order.totalAmount.toLocaleString("en-AE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">

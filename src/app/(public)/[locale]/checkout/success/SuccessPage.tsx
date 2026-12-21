@@ -1,5 +1,8 @@
 "use client";
 
+import { orderTotalLabel } from "@/src/lib/order-presentation";
+import { toast } from "sonner";
+
 import { useMarketFormat, useTranslations } from "@/src/i18n/client";
 import Button from "@/src/components/ui/button";
 import { handleDownload } from "@/src/lib/utils";
@@ -90,7 +93,7 @@ export default function SuccessPage({ order, settings, canDownloadInvoice }: {
 
             <div className="flex flex-wrap justify-center gap-3 mt-8 print:hidden">
               {canDownloadInvoice && <Button
-                onClick={() => handleDownload(order?.id)}
+                onClick={() => handleDownload(order.id).catch(() => toast.error(t("Invoice unavailable. Please try again.")))}
                 variant="luxury"
                 className="gap-2"
               >
@@ -114,7 +117,7 @@ export default function SuccessPage({ order, settings, canDownloadInvoice }: {
             <div className="bg-muted/30 px-8 py-6 border-b border-border flex flex-wrap justify-between items-center gap-4">
               <div>
                 <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">{t("Order Number")}                </p>
-                <p className="text-lg font-medium">#{order.id.toUpperCase()}</p>
+                <p className="break-all text-lg font-medium"><bdi dir="ltr">{order.id}</bdi></p>
               </div>
               <div className="sm:text-right">
                 <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">{t("Order Date")}                </p>
@@ -243,8 +246,12 @@ export default function SuccessPage({ order, settings, canDownloadInvoice }: {
                       <span>-{formatPrice(order.discount)}</span>
                     </div>
                   ) : null}
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span>{t("Payment")}</span>
+                    <span>{t(order.paymentMethod)} · {t(order.paymentStatus || "Unknown")}</span>
+                  </div>
                   <div className="border-t border-border pt-3 flex justify-between items-center">
-                    <span className="font-bold text-foreground">{t("Total Paid")}                    </span>
+                    <span className="font-bold text-foreground">{t(orderTotalLabel(order.paymentStatus))}                    </span>
                     <span className="text-2xl font-bold text-primary font-cormorant">
                       {formatPrice(order.totalAmount)}
                     </span>
@@ -258,7 +265,7 @@ export default function SuccessPage({ order, settings, canDownloadInvoice }: {
           <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="shopping-panel p-5 md:p-8">
               <h3 className="font-cormorant text-2xl font-bold mb-6">{t("Follow your order")}              </h3>
-              <div className="space-y-6 relative before:absolute before:left-[15px] before:top-2 before:bottom-2 before:w-[2px] before:bg-muted">
+              <div className="space-y-6 relative before:absolute before:start-[15px] before:top-2 before:bottom-2 before:w-[2px] before:bg-muted">
                 {[
                   { t: "Preparation", d: "Use your order reference to check its current status." },
                   {
@@ -272,8 +279,8 @@ export default function SuccessPage({ order, settings, canDownloadInvoice }: {
                       {i + 1}
                     </div>
                     <div>
-                      <h4 className="font-medium text-sm">{step.t}</h4>
-                      <p className="text-xs text-muted-foreground">{step.d}</p>
+                      <h4 className="font-medium text-sm">{t(step.t)}</h4>
+                      <p className="text-xs text-muted-foreground">{t(step.d)}</p>
                     </div>
                   </div>
                 ))}

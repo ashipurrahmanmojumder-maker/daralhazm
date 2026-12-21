@@ -342,20 +342,32 @@ const InvoiceDocument = ({
       </View>
 
       {/* Totals */}
-      <View style={styles.totalsSection}>
+      <View style={styles.totalsSection} wrap={false}>
         <View style={styles.totalsContainer}>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Subtotal</Text>
             <Text style={styles.totalValue}>{formatCurrency(data.subtotal)}</Text>
           </View>
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>VAT (5%)</Text>
+            <Text style={styles.totalLabel}>VAT</Text>
             <Text style={styles.totalValue}>{formatCurrency(data.taxAmount)}</Text>
           </View>
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Delivery Fee</Text>
             <Text style={styles.totalValue}>{formatCurrency(data.deliveryFee)}</Text>
           </View>
+          {data.codFee != null && data.codFee > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>COD Fee</Text>
+              <Text style={styles.totalValue}>{formatCurrency(data.codFee)}</Text>
+            </View>
+          )}
+          {data.giftCardFee != null && data.giftCardFee > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Gift Card Fee</Text>
+              <Text style={styles.totalValue}>{formatCurrency(data.giftCardFee)}</Text>
+            </View>
+          )}
           {data.discount > 0 && (
             <View style={styles.totalRow}>
               <Text style={[styles.totalLabel, { color: colors.accent }]}>Discount</Text>

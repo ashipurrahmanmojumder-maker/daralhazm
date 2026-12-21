@@ -809,3 +809,11 @@ The current audit reported 11 moderate findings across seven advisories and zero
 
 - Rebase checkout redirects from the private Next listener onto the configured HTTPS Preview origin. Preserve encoded queries, cookies, status and private noindex headers. Leave external destinations unchanged.
 - Local HTTP regression tests cover English canonicalization, Arabic confirmation and Arabic checkout returns using a stub upstream. No live checkout or database access. Review only, no deployment.
+
+## Step 7.3 — Order tracking and invoice review (2026-12-21, UAE)
+
+- Base 8745f34. Checkout waits for the session result and distinguishes guests from members. Keep the server session authoritative. Do not link historical guest orders by email. Repeated COD submissions with identical input on the same mounted checkout return to the confirmation.
+- Preserve the exact reference at confirmation. Accept older uppercase 32-hex references with an optional #. Clear stale tracking results, localize tracking and account status, show payment state separately, and keep account and admin order queries out of Apollo's normalized cache.
+- Use recorded item prices and fees for PDF totals. Keep invoices restricted to owners and verified administrators. Check response status, MIME type and PDF signature before download. The existing English PDF design remains unchanged apart from amount rows and VAT labeling.
+- Local Node 24 tests passed (6 presentation and 7 protected ingress checks). A separate isolated harness exercised the actual resolver, route, client hook and components with mocked dependencies, including 32 access checks, 8 invoice access cases, 5 download cases and bilingual UI states. No live orders, provider calls or database access.
+- Full Jest, TypeScript, lint, Next build, actual PDF rendering and protected browser checks remain pending. Exclude this review branch from Vercel. No deployment or migration.

@@ -179,6 +179,7 @@ export default function OrderDetails() {
 
   const { data, loading, error, refetch } = useQuery(GET_ORDER_BY_ID, {
     variables: { id: params.id },
+    fetchPolicy: "no-cache",
     notifyOnNetworkStatusChange: true,
   });
 
@@ -319,7 +320,7 @@ export default function OrderDetails() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => handleDownload(order.id)}
+                onClick={() => handleDownload(order.id).catch(() => toast.error("Invoice unavailable. Please try again."))}
                 className="bg-background hover:bg-muted"
               >
                 <Download className="w-4 h-4 mr-2" />

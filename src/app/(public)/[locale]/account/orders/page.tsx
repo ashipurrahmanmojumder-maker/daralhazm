@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useMarketFormat, useTranslations } from "@/src/i18n/client";
 import { motion } from "framer-motion";
 import {
@@ -25,9 +27,10 @@ import { handleDownload } from "@/src/lib/utils";
 
 // Status Badge Component
 const StatusBadge = ({ status }: { status: string }) => {
+  const t = useTranslations();
   const styles = {
     DELIVERED: "bg-green-500/10 text-green-600 border-green-500/20",
-    OUT_FOR_DELIVERY: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+    SHIPPED: "bg-blue-500/10 text-blue-600 border-blue-500/20",
     PROCESSING: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
     CANCELLED: "bg-destructive/10 text-destructive border-destructive/20",
     PENDING: "bg-muted text-muted-foreground border-border",
@@ -35,7 +38,7 @@ const StatusBadge = ({ status }: { status: string }) => {
 
   const icons = {
     DELIVERED: CheckCircle,
-    OUT_FOR_DELIVERY: Truck,
+    SHIPPED: Truck,
     PROCESSING: Clock,
     CANCELLED: AlertCircle,
     PENDING: Package,
@@ -52,7 +55,7 @@ const StatusBadge = ({ status }: { status: string }) => {
     >
       <Icon className="w-3.5 h-3.5" />
       <span className="capitalize">
-        {status.replace(/_/g, " ").toLowerCase()}
+        {t(normalizedStatus)}
       </span>
     </span>
   );
@@ -74,16 +77,28 @@ const OrderSkeleton = () => (
 export default function OrdersPage() {
   const t = useTranslations();
   const { formatDate, formatPrice } = useMarketFormat();
-  const { data: user, isLoading: authLoading } = useAuth();
+  const { data: user, isLoading: authLoading, isError: authError, refetch: retryAuth } = useAuth();
   const userId = user?.id;
 
-  const { data, loading: ordersLoading } = useQuery(GET_ORDERS_BY_USER, {
+  const { data, loading: ordersLoading, error, refetch } = useQuery(GET_ORDERS_BY_USER, {
     variables: { userId: userId },
     skip: !userId,
-    fetchPolicy: "cache-and-network",
+    fetchPolicy: "no-cache",
   });
 
   if (authLoading || ordersLoading) return <OrderSkeleton />;
+
+  if (authError || (userId && error)) {
+    return (
+      <div role="alert" className="py-12 text-center">
+        <p>{t("Order history is unavailable.")}</p>
+        <button type="button" className="min-h-11 underline" onClick={() => {
+          if (authError) void retryAuth();
+          else void refetch().catch(() => toast.error(t("Order history is unavailable.")));
+        }}>{t("Try again")}</button>
+      </div>
+    );
+  }
 
   if (!userId) {
     return (
@@ -134,10 +149,7 @@ export default function OrdersPage() {
                   </div>
                   <div>
                     <h3 className="text-xl font-cormorant font-bold text-foreground flex items-center gap-2">
-                      Order #{order.id.slice(-6).toUpperCase()}
-                      <span className="text-sm font-sans font-normal text-muted-foreground hidden sm:inline-block">
-                        ({order.id})
-                      </span>
+                      {t("Order #")} <bdi dir="ltr" className="break-all">{order.id}</bdi>
                     </h3>
 
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-2 text-sm text-muted-foreground">
@@ -147,7 +159,7 @@ export default function OrdersPage() {
                       </span>
                       <span className="flex items-center gap-1.5">
                         <CreditCard className="w-4 h-4" />
-                        {t(order.paymentMethod)}
+                        {t(order.paymentMethod)} · {t(order.paymentStatus || "Unknown")}
                       </span>
                     </div>
                   </div>
@@ -183,10 +195,7 @@ export default function OrdersPage() {
                         </p>
                       </div>
                       <div className="font-semibold text-foreground shrink-0">
-                        {new Intl.NumberFormat("en-AE", {
-                          style: "currency",
-                          currency: "AED",
-                        }).format(item.price)}
+                        <bdi>{formatPrice(item.price * item.quantity)}</bdi>
                       </div>
                     </div>
                   ))}
@@ -206,7 +215,7 @@ export default function OrdersPage() {
                 <Button
                   variant="outline"
                   className="flex-1 sm:flex-none"
-                  onClick={() => handleDownload(order.id)}
+                  onClick={() => handleDownload(order.id).catch(() => toast.error(t("Invoice unavailable. Please try again.")))}
                 >
                   <Download className="w-4 h-4 mr-2" />{t("Invoice")}                </Button>
               </div>
@@ -226,7 +235,7 @@ export default function OrdersPage() {
               <Package className="w-12 h-12 text-muted-foreground" />
             </div>
             <h3 className="text-2xl font-cormorant font-bold text-foreground mb-2">{t("No Orders Yet")}            </h3>
-            <p className="text-muted-foreground mb-8 max-w-sm">{t("You haven't placed any orders yet. Explore our collection to find the perfect gift.")}            </p>
+            <p className="text-muted-foreground mb-8 max-w-sm">{t("No orders are linked to this account. Guest orders can be tracked while signed out.")}            </p>
             <Link href="/products">
               <Button
                 variant="luxury"

@@ -41,6 +41,7 @@ export function useCheckout(userId?: string) {
   const [orderId, setOrderId] = useState("");
   const [clientSecret] = useState<string | null>(null);
   const submitting = useRef(false);
+  const completedCod = useRef<{ input: string; id: string } | null>(null);
   const checkoutAttempt = useRef<{ input: string; id: string } | null>(null);
   const pendingCardOrder = useRef<{ input: string; id: string } | null>(null);
 
@@ -166,6 +167,12 @@ export function useCheckout(userId?: string) {
         // A response from order creation can succeed before Stripe initiation
         // fails. Retry the same order on this page when the input is unchanged.
         const input = JSON.stringify(checkoutData);
+        // A delayed navigation can leave a previous submit callback active.
+        // Retry the confirmation page, never a second mutation for that input.
+        if (completedCod.current?.input === input) {
+          router.push(`/checkout/success?orderId=${encodeURIComponent(completedCod.current.id)}`);
+          return;
+        }
         if (checkoutAttempt.current?.input !== input) {
           checkoutAttempt.current = { input, id: await checkoutAttemptId(input) };
         }
@@ -192,6 +199,7 @@ export function useCheckout(userId?: string) {
 
         // 2 COD handling
         if (data.paymentMethod === "COD") {
+          completedCod.current = { input, id: order.id };
           checkoutAttempt.current = null;
           try { sessionStorage.removeItem(checkoutAttemptStorageKey); } catch {}
           clearCart();

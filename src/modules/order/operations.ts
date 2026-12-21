@@ -116,7 +116,7 @@ export const GET_ORDERS_BY_USER = gql`
       totalAmount
       status
       createdAt
-      email
+      paymentStatus
       paymentMethod
       items {
         id

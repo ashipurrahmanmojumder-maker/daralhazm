@@ -1,3 +1,4 @@
+import { invoiceAmounts } from "@/src/lib/order-presentation";
 import { getSessionUserId } from "@/src/lib/session";
 import { isAdmin } from "@/src/lib/isAdmin";
 import { prisma } from "@/src/lib/db";
@@ -58,17 +59,7 @@ export async function GET(
         price: item.price, // Use order item price as it captures historical price
         total: item.price * item.quantity,
       })),
-      subtotal:
-        order.totalAmount +
-        (order.discount || 0) -
-        (order.deliveryCost || 0) -
-        (order.codFee || 0) -
-        (order.vatAmount || 0) -
-        (order.giftCardFee || 0),
-      taxAmount: order.vatAmount || 0,
-      discount: order.discount || 0,
-      deliveryFee: order.deliveryCost || 0,
-      totalAmount: order.totalAmount,
+      ...invoiceAmounts(order),
       paymentMethod: order.paymentMethod,
     };
 

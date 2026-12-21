@@ -177,6 +177,8 @@ export interface InvoiceDisplayData {
   taxAmount: number; // VAT
   discount: number;
   deliveryFee: number;
+  codFee?: number;
+  giftCardFee?: number;
   totalAmount: number;
 
   // Meta

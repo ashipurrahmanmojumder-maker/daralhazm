@@ -29,6 +29,7 @@ jest.mock("@/src/lib/db", () => ({
     },
     order: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
     },
     storeSettings: {
       findFirst: jest.fn(),
@@ -762,6 +763,43 @@ describe("REST and GraphQL authorization", () => {
     prisma.order.findUnique.mockResolvedValue(orderRecord());
     expect((await resolver(null, { id: "order-1" }, { userId: "customer-1" })).id).toBe("order-1");
     await expect(resolver(null, { id: "order-1" }, { userId: "customer-2" })).rejects.toThrow("Order not found");
+  });
+
+  test("guest tracking requires a matching email and does not grant account ownership", async () => {
+    const guest = orderRecord({ userId: null, user: null });
+    prisma.order.findUnique.mockResolvedValue(guest);
+    const lookup = (userId, email) => OrderResolvers.Query.orderById(null, { id: guest.id, email }, { userId });
+    await expect(lookup(null, " CUSTOMER@example.test ")).resolves.toEqual(guest);
+    await expect(lookup(null, undefined)).rejects.toThrow("Order not found");
+    await expect(lookup(null, "other@example.test")).rejects.toThrow("Order not found");
+    await expect(lookup("customer-1", guest.email)).rejects.toThrow("Order not found");
+    prisma.order.findUnique.mockResolvedValue(orderRecord());
+    await expect(lookup(null, guest.email)).rejects.toThrow("Order not found");
+  });
+
+  test("history is scoped to the session and the all-orders list requires a verified admin", async () => {
+    const { ordersByUser, allOrders } = OrderResolvers.Query;
+    const owner = { userId: "customer-1" };
+    const admin = { userId: "admin-1" };
+    prisma.order.findMany.mockResolvedValue([]);
+    await expect(ordersByUser(null, owner, { userId: null })).rejects.toThrow("Forbidden");
+    await expect(ordersByUser(null, owner, { userId: "other" })).rejects.toThrow("Forbidden");
+    await expect(allOrders(null, {}, owner)).rejects.toThrow("Not authorized");
+    prisma.user.findUnique.mockResolvedValue({ role: "ADMIN", emailVerified: false });
+    await expect(allOrders(null, {}, admin)).rejects.toThrow("Not authorized");
+    expect(prisma.order.findMany).not.toHaveBeenCalled();
+    await expect(ordersByUser(null, owner, owner)).resolves.toEqual([]);
+    expect(prisma.order.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: owner }));
+    prisma.user.findUnique.mockResolvedValue({ role: "ADMIN", emailVerified: true });
+    await expect(allOrders(null, {}, admin)).resolves.toEqual([]);
+  });
+
+  test("a lost authenticated session cannot silently create a guest order", async () => {
+    await expect(OrderResolvers.Mutation.createOrder(null, {
+      input: { isGuest: false, items: [{ productId: "perfume", quantity: 1 }] },
+    }, { userId: null })).rejects.toThrow();
+    expect(prisma.order.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   test("rejects a conflicting order owner before any database lookup", async () => {

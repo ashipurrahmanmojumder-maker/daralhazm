@@ -72,13 +72,20 @@ export function isValidEmail(email: string): boolean {
 }
 
 export const handleDownload = async (orderId: string) => {
-  if (!orderId) return;
-  const res = await fetch(`/api/invoice/${orderId}`);
+  if (!orderId) throw new Error("Missing order reference");
+  const res = await fetch(`/api/invoice/${encodeURIComponent(orderId)}`, { cache: "no-store" });
+  if (!res.ok || res.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/pdf") {
+    throw new Error("Invoice unavailable");
+  }
   const blob = await res.blob();
+  if (!blob.size || await blob.slice(0, 5).text() !== "%PDF-") throw new Error("Invalid invoice");
   const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `invoice-${orderId}.pdf`;
-  a.click();
-  a.remove();
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `invoice-${orderId}.pdf`;
+    a.click();
+  } finally {
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 30_000);
+  }
 };

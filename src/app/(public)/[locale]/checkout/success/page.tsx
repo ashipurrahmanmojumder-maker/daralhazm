@@ -34,7 +34,7 @@ function CheckoutSuccessContent() {
   const { data, loading, refetch } = useQuery(orderQuery, {
     variables: { id: orderId, email: lookup?.email },
     skip: !orderId || lookup?.id !== orderId,
-    fetchPolicy: "network-only",
+    fetchPolicy: "no-cache",
   });
 
   const { data: settingsData } = useQuery(GET_STORE_SETTINGS);
@@ -71,11 +71,11 @@ function CheckoutSuccessContent() {
   if (orderId && (loading || lookup?.id !== orderId)) return <Loading />;
   const settings = settingsData?.getStoreSettings;
 
-  if (!order) {
+  if (!order || order.id !== orderId) {
     return (
       <section className="mx-auto max-w-lg px-4 py-16 text-center">
         <h1 className="text-2xl font-semibold">{t("Order details unavailable")}</h1>
-        <Link className="mt-4 inline-block underline" href="/track-order">{t("Track your order")}</Link>
+        <Link className="mt-4 inline-block underline" href={orderId ? `/track-order?orderId=${encodeURIComponent(orderId)}` : "/track-order"}>{t("Track your order")}</Link>
       </section>
     );
   }
@@ -83,8 +83,8 @@ function CheckoutSuccessContent() {
   if (order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID") {
     return (
       <section className="mx-auto max-w-lg px-4 py-16 text-center" role="status">
-        <h1 className="text-2xl font-semibold">{pending ? "Payment confirmation pending" : "Payment not confirmed"}</h1>
-        <Link className="mt-4 inline-block underline" href="/track-order">{t("Track your order")}</Link>
+        <h1 className="text-2xl font-semibold">{t(pending ? "Payment confirmation pending" : "Payment not confirmed")}</h1>
+        <Link className="mt-4 inline-block underline" href={orderId ? `/track-order?orderId=${encodeURIComponent(orderId)}` : "/track-order"}>{t("Track your order")}</Link>
       </section>
     );
   }

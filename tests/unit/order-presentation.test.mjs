@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { translator } from "../../src/i18n/messages.ts";
+import {
+  invoiceAmounts, orderTotalLabel, matchesTrackingRequest, trackingReference, trackingSteps,
+} from "../../src/lib/order-presentation.ts";
+
+for (const [locale, labels, statuses] of [
+  ["en", ["Order Placed", "Processing", "On the Way", "Delivered"],
+    ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"]],
+  ["ar", ["تم تقديم الطلب", "قيد التجهيز", "في الطريق", "تم التسليم"],
+    ["قيد الانتظار", "قيد التجهيز", "تم الشحن", "تم التسليم", "ملغى"]],
+]) {
+  test(locale + " tracking steps, account statuses and recovery messages", () => {
+    const t = translator(locale);
+    assert.equal(t(orderTotalLabel("PENDING")), locale === "ar" ? "المبلغ الإجمالي" : "Total Amount");
+    assert.equal(t(orderTotalLabel("PAID")), locale === "ar" ? "المبلغ المدفوع" : "Total Paid");
+    assert.deepEqual(trackingSteps.map(step => t(step.label)), labels);
+    assert.deepEqual([...trackingSteps.map(step => step.id), "CANCELLED"].map(t), statuses);
+    for (const key of ["Checking out as a guest", "We could not verify your session.",
+      "Order history is unavailable.", "Copy order reference", "Pending Schedule",
+      "Invoice unavailable. Please try again.", "Payment confirmation pending",
+      "For guest orders, sign out and use the full reference and email from checkout."]) {
+      if (locale === "ar") assert.match(t(key), /\p{Script=Arabic}/u);
+      else assert.equal(t(key), key);
+    }
+  });
+}
+
+test("old printed uppercase references and copied prefixes work without changing legacy IDs", () => {
+  const id = "0a1b".repeat(8);
+  assert.equal(trackingReference("  #" + id.toUpperCase() + " "), id);
+  assert.equal(trackingReference(id.toUpperCase()), id);
+  assert.equal(trackingReference(" Store-AbC "), "Store-AbC");
+  assert.equal(trackingReference("#ABC123"), "#ABC123");
+});
+
+test("editing or replacing a lookup cannot display the previous order", () => {
+  const query = { id: "a", email: "demo@example.invalid" };
+  assert.ok(matchesTrackingRequest(query, { id: "a", email: " DEMO@example.invalid " }));
+  assert.equal(matchesTrackingRequest(null, query), false);
+  assert.equal(matchesTrackingRequest(query, null), false);
+  assert.equal(matchesTrackingRequest(query, { ...query, id: "b" }), false);
+  assert.equal(matchesTrackingRequest(query, { ...query, email: "other@example.invalid" }), false);
+});
+
+test("historical invoice reconciles delivery, COD, gift, VAT and discount in fils", () => {
+  const result = invoiceAmounts({
+    items: [{ price: 19.95, quantity: 3 }, { price: 0.1, quantity: 2 }],
+    deliveryCost: 15, codFee: 5, giftCardFee: 7.5, vatAmount: 2.5,
+    discount: 10, totalAmount: 80.05,
+  });
+  assert.deepEqual(result, { subtotal: 60.05, deliveryFee: 15, codFee: 5,
+    giftCardFee: 7.5, taxAmount: 2.5, discount: 10, totalAmount: 80.05 });
+  const { subtotal, deliveryFee, codFee, giftCardFee, taxAmount, discount } = result;
+  assert.equal(Math.round(100 * (subtotal + deliveryFee + codFee + giftCardFee + taxAmount - discount)), 8005);
+});
+
+test("absent fees stay zero and the recorded total is never recalculated", () => {
+  assert.deepEqual(invoiceAmounts({ items: [{ price: 25, quantity: 2 }],
+    codFee: null, giftCardFee: null, totalAmount: 50 }), {
+    subtotal: 50, deliveryFee: 0, codFee: 0, giftCardFee: 0,
+    taxAmount: 0, discount: 0, totalAmount: 50,
+  });
+});

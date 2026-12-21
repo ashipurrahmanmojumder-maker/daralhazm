@@ -5,7 +5,8 @@
       "review/protected-connectivity-readiness": false,
       "review/protected-functional-qa": false,
       "review/protected-logout-qa": false,
-      "review/checkout-confirmation-redirect": false
+      "review/checkout-confirmation-redirect": false,
+      "review/step-7-3-orders-invoices": false
     }
   }
 }
