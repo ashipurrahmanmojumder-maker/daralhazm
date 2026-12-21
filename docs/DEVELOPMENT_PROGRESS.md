@@ -804,3 +804,8 @@ The current audit reported 11 moderate findings across seven advisories and zero
 - Prepared a review-only correction from the validated functional QA baseline. Administrator Sign Out now invokes the existing CSRF-protected logout hook; customer account navigation now includes an English/Arabic sign-out button and localized login destination.
 - The shared hook prevents duplicate in-flight requests, preserves user state on failure, and replaces the current browser document only after the server confirms logout. Server CSRF verification, session revocation, cookie policy and role guards are unchanged.
 - Added focused mocked logout and API regression coverage and UI wiring checks. An isolated Node 24 harness passed 11 checks against the hook and route using stubs; no real credentials or database were used. Full Jest, TypeScript, Docker and hosted browser validation remain pending. Explicitly excluded the review branch from Vercel Git deployment. No database changes, deployment or provider activation.
+
+## Protected Preview checkout redirects (2026-12-21, UAE)
+
+- Rebase checkout redirects from the private Next listener onto the configured HTTPS Preview origin. Preserve encoded queries, cookies, status and private noindex headers. Leave external destinations unchanged.
+- Local HTTP regression tests cover English canonicalization, Arabic confirmation and Arabic checkout returns using a stub upstream. No live checkout or database access. Review only, no deployment.

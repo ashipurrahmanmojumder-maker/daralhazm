@@ -78,3 +78,64 @@ test("real HTTP ingress protects all application paths and forwards only exact i
   assert.equal(calls[1].headers["x-forwarded-host"], "preview.example.invalid");
   assert.equal(calls[1].headers["x-csrf-token"], "fixture");
 });
+
+test("protected Preview keeps checkout redirects on the configured HTTPS origin", async t => {
+  const token = "x".repeat(43);
+  const origin = new URL("https://preview.example.invalid");
+  const query = "?orderId=fixture%2Fabc%2B123&ref=a%20b";
+  let location;
+  let status;
+  const next = createServer((_req, res) => {
+    res.writeHead(status, { Location: location, "Set-Cookie": "fixture=1; Secure" }).end();
+  });
+  next.listen(0, "127.0.0.1");
+  await once(next, "listening");
+  const upstreamPort = next.address().port;
+  const ingress = createPreviewIngress({ origin, token, upstreamPort });
+  ingress.listen(0, "127.0.0.1");
+  await once(ingress, "listening");
+  t.after(() => {
+    for (const server of [ingress, next]) {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
+  const headers = {
+    authorization: "Basic " + Buffer.from("preview:" + token).toString("base64"),
+    "x-forwarded-host": "untrusted.invalid",
+    "x-forwarded-proto": "http",
+  };
+  const base = "http://127.0.0.1:" + ingress.address().port;
+  const request = path => fetch(base + path + query, { headers, redirect: "manual" });
+  const success = "/checkout/success";
+  assert.equal((await fetch(base + success)).status, 401);
+
+  for (const [name, from, to, host, code] of [
+    ["English", "/en" + success, success, "http://127.0.0.1", 308],
+    ["Arabic", success, "/ar" + success, "https://localhost", 307],
+    ["Arabic checkout return", "/checkout", "/ar/checkout", "http://localhost", 307],
+  ]) {
+    await t.test(name, async () => {
+      status = code;
+      location = host + ":" + upstreamPort + to + query;
+      const response = await request(from);
+      assert.equal(response.status, code);
+      assert.equal(response.headers.get("location"), origin.origin + to + query);
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
+      assert.equal(response.headers.get("set-cookie"), "fixture=1; Secure");
+    });
+  }
+
+  status = 302;
+  for (location of [
+    success + query, "https://payments.example.invalid/checkout/success",
+    "http://localhost:" + upstreamPort + "/account",
+    "http://localhost:" + upstreamPort + "@untrusted.invalid" + success,
+    "http://localhost:" + upstreamPort + "//untrusted.invalid" + success,
+    "http://localhost:1" + success,
+  ]) {
+    assert.equal((await request(success)).headers.get("location"), location);
+  }
+});
