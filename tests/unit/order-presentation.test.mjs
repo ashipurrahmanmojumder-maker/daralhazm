@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { translator } from "../../src/i18n/messages.ts";
 import {
-  invoiceAmounts, orderTotalLabel, matchesTrackingRequest, trackingReference, trackingSteps,
+  invoiceAmounts, orderTotalLabel, stripeConfirmationLabel, matchesTrackingRequest, trackingReference, trackingSteps,
 } from "../../src/lib/order-presentation.ts";
 
 for (const [locale, labels, statuses] of [
@@ -63,3 +63,29 @@ test("absent fees stay zero and the recorded total is never recalculated", () =>
     taxAmount: 0, discount: 0, totalAmount: 50,
   });
 });
+
+test("fractional fils are preserved until the whole invoice subtotal is calculated", () => {
+  const single = invoiceAmounts({ items: [{ price: 1.004, quantity: 3 }], totalAmount: 3.01 });
+  assert.equal(single.subtotal, 3.01);
+  assert.equal(single.totalAmount, 3.01);
+  const multiple = invoiceAmounts({
+    items: [{ price: 1.004, quantity: 1 }, { price: 2.004, quantity: 1 }],
+    deliveryCost: 5, totalAmount: 8.01,
+  });
+  assert.equal(multiple.subtotal, 3.01);
+  assert.equal(multiple.totalAmount, 8.01);
+});
+
+for (const [locale, refunded, pending, failed] of [
+  ["en", "Payment refunded", "Payment confirmation pending", "Payment not confirmed"],
+  ["ar", "تم ردّ المبلغ", "بانتظار تأكيد الدفع", "لم يتم تأكيد الدفع"],
+]) {
+  test(locale + " Stripe confirmation distinguishes refunds, pending, failed and paid payments", () => {
+    const t = translator(locale);
+    assert.equal(t(stripeConfirmationLabel("REFUNDED")), refunded);
+    assert.equal(t(stripeConfirmationLabel("PENDING")), pending);
+    assert.equal(t(stripeConfirmationLabel("FAILED")), failed);
+    assert.equal(t(stripeConfirmationLabel(null)), failed);
+    assert.equal(stripeConfirmationLabel("PAID"), null);
+  });
+}

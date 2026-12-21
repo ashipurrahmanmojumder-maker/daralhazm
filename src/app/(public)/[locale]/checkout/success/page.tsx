@@ -1,5 +1,6 @@
 "use client";
 
+import { stripeConfirmationLabel } from "@/src/lib/order-presentation";
 import { useTranslations } from "@/src/i18n/client";
 import { Suspense, useEffect, useState } from "react";
 import Link from "@/src/i18n/client";
@@ -80,10 +81,13 @@ function CheckoutSuccessContent() {
     );
   }
 
-  if (order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID") {
+  const paymentLabel = order.paymentMethod === "STRIPE"
+    ? stripeConfirmationLabel(order.paymentStatus)
+    : null;
+  if (paymentLabel) {
     return (
       <section className="mx-auto max-w-lg px-4 py-16 text-center" role="status">
-        <h1 className="text-2xl font-semibold">{t(pending ? "Payment confirmation pending" : "Payment not confirmed")}</h1>
+        <h1 className="text-2xl font-semibold">{t(paymentLabel)}</h1>
         <Link className="mt-4 inline-block underline" href={orderId ? `/track-order?orderId=${encodeURIComponent(orderId)}` : "/track-order"}>{t("Track your order")}</Link>
       </section>
     );

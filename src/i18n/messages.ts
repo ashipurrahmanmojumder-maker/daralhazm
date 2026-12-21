@@ -577,6 +577,7 @@ const messages: Readonly<Record<string, string>> = {
   "Select and copy the order reference manually.": "حدّد مرجع الطلب وانسخه يدوياً.",
   "Invoice unavailable. Please try again.": "الفاتورة غير متاحة. يرجى المحاولة مجدداً.",
   "Payment confirmation pending": "بانتظار تأكيد الدفع",
+  "Payment refunded": "تم ردّ المبلغ",
   "Payment not confirmed": "لم يتم تأكيد الدفع",
   "Unknown": "غير معروف",
   "Preparation": "التجهيز",

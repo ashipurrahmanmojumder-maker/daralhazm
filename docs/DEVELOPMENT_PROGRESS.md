@@ -817,3 +817,10 @@ The current audit reported 11 moderate findings across seven advisories and zero
 - Use recorded item prices and fees for PDF totals. Keep invoices restricted to owners and verified administrators. Check response status, MIME type and PDF signature before download. The existing English PDF design remains unchanged apart from amount rows and VAT labeling.
 - Local Node 24 tests passed (6 presentation and 7 protected ingress checks). A separate isolated harness exercised the actual resolver, route, client hook and components with mocked dependencies, including 32 access checks, 8 invoice access cases, 5 download cases and bilingual UI states. No live orders, provider calls or database access.
 - Full Jest, TypeScript, lint, Next build, actual PDF rendering and protected browser checks remain pending. Exclude this review branch from Vercel. No deployment or migration.
+
+## Step 7.3C — Follow-up to independent review (2026-12-21, UAE)
+
+- Reproduced both findings at f93e0dd. Multiply historical unit prices by quantity and round once after summing the basket, following checkout. Three units at AED 1.004 now show AED 3.01. Never overwrite the stored total.
+- Display a distinct English or Arabic refund message for REFUNDED Stripe orders. Preserve paid, pending, failed, unknown and COD behavior. No payment processing or order writes.
+- Nine order tests passed, including fractional-fils and both locale regressions. An isolated confirmation component check passed in both languages. The broader local native run passed 27 tests, with the rich-text file blocked by missing sanitize-html.
+- Keep Preview on hold for independent full validation of the revised commit, including the synthetic PDF. No deployment.
