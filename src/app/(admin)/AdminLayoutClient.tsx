@@ -29,6 +29,7 @@ import {
 import { Button } from "../../components/ui/button";
 
 import Loading from "@/src/components/layout/Loading";
+import { useLogout } from "@/src/hooks/useAuth";
 import NotificationDropdown from "@/src/components/dashboard/NotificationDropdown";
 
 // --- Navigation Data ---
@@ -124,6 +125,7 @@ export default function AdminLayout({
   const storeSettings = settingsData?.getStoreSettings;
 
   const pathname = usePathname();
+  const logout = useLogout("/auth/login");
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
@@ -253,7 +255,7 @@ export default function AdminLayout({
                     </Link>
                   </DropdownMenuPrimitive.Item>
                   <DropdownMenuPrimitive.Separator className="-mx-1 my-1 h-px bg-muted" />
-                  <DropdownMenuPrimitive.Item className="relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-destructive/10 focus:text-destructive hover:bg-destructive/10 text-destructive">
+                  <DropdownMenuPrimitive.Item onSelect={() => { void logout(); }} className="relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-destructive/10 focus:text-destructive hover:bg-destructive/10 text-destructive">
                     <LogOut className="w-4 h-4 mr-2" /> Sign Out
                   </DropdownMenuPrimitive.Item>
                 </DropdownMenuPrimitive.Content>

@@ -3,7 +3,8 @@
     "deploymentEnabled": {
       "deploy-06-infrastructure": false,
       "review/protected-connectivity-readiness": false,
-      "review/protected-functional-qa": false
+      "review/protected-functional-qa": false,
+      "review/protected-logout-qa": false
     }
   }
 }

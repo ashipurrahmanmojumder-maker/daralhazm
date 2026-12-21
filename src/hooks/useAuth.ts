@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery, UseQueryOptions } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRef } from "react";
 import { csrfFetch } from "@/src/lib/csrf-fetch";
 import { toast } from "sonner";
 
@@ -46,9 +46,11 @@ export function useAuth(options?: Partial<UseQueryOptions<User | null>>) {
 
 export function useLogout(redirectTo: string) {
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const inFlight = useRef(false);
 
   return async function logout() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     try {
       const res = await csrfFetch("/api/auth/logout", {
         method: "POST",
@@ -60,11 +62,13 @@ export function useLogout(redirectTo: string) {
       // clear cache
       queryClient.removeQueries({ queryKey: ["auth", "me"] });
 
-      // optional redirect
+      // Unload authenticated client caches and replace the protected page.
       if (!redirectTo) return null;
-      return router.push(redirectTo);
+      window.location.replace(redirectTo);
     } catch {
       toast.error("Could not sign out. Please try again.");
+    } finally {
+      inFlight.current = false;
     }
   };
 }
