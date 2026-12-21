@@ -824,3 +824,9 @@ The current audit reported 11 moderate findings across seven advisories and zero
 - Display a distinct English or Arabic refund message for REFUNDED Stripe orders. Preserve paid, pending, failed, unknown and COD behavior. No payment processing or order writes.
 - Nine order tests passed, including fractional-fils and both locale regressions. An isolated confirmation component check passed in both languages. The broader local native run passed 27 tests, with the rich-text file blocked by missing sanitize-html.
 - Keep Preview on hold for independent full validation of the revised commit, including the synthetic PDF. No deployment.
+
+## Step 7.3E — Printed invoice reconciliation (2026-12-21, UAE)
+
+- Order invoices use the same AED formatter for printed amounts and the sum of displayed line totals in fils. Show a signed rounding adjustment before subtotal only when the displayed lines differ from the checkout subtotal. The adjustment is explanatory and is never added to the recorded charge.
+- Native order tests passed (11). Mocked route and invoice component checks covered positive, negative and zero adjustments. The reported example displays AED 1.00 + AED 2.00 + AED 0.01 = AED 3.01, with the AED 11.14 grand total preserved. A local check reconciled 10,000 synthetic baskets.
+- Independent PDF stream inspection and the full project checks are pending on this revision. Keep Preview on hold. No deployment, migration or live order activity.

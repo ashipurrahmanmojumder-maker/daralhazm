@@ -1,6 +1,7 @@
 
 
 import React from "react";
+import { formatInvoiceCurrency as formatCurrency } from "@/src/lib/order-presentation";
 import {
   Page,
   Text,
@@ -247,13 +248,6 @@ interface InvoiceDocumentProps {
   companyInfo?: CompanyInfo;
 }
 
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat("en-AE", {
-    style: "currency",
-    currency: "AED",
-    minimumFractionDigits: 2,
-  }).format(amount);
-
 const formatCompanyContact = (companyInfo: CompanyInfo) =>
   [
     companyInfo.phone ? `Phone: ${companyInfo.phone}` : null,
@@ -344,6 +338,12 @@ const InvoiceDocument = ({
       {/* Totals */}
       <View style={styles.totalsSection} wrap={false}>
         <View style={styles.totalsContainer}>
+          {data.roundingAdjustment != null && data.roundingAdjustment !== 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Rounding adjustment</Text>
+              <Text style={styles.totalValue}>{formatCurrency(data.roundingAdjustment)}</Text>
+            </View>
+          )}
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Subtotal</Text>
             <Text style={styles.totalValue}>{formatCurrency(data.subtotal)}</Text>
