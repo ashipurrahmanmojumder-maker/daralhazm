@@ -31,6 +31,13 @@ function safeHeaders(headers) {
     !key.startsWith("x-forwarded-") && key !== "forwarded" && key !== "authorization"));
 }
 
+// Next can construct locale redirects from its private listener behind the proxy.
+// Match only that listener and checkout routes. Keep the encoded query intact.
+function checkoutLocation(location, origin, upstreamPort) {
+  const match = /^https?:\/\/(?:localhost|127\.0\.0\.1):(\d+)(\/(?:ar\/)?checkout(?:\/success)?\/?(?:[?#].*)?)$/i.exec(location);
+  return match && match[1] === String(upstreamPort) ? origin.origin + match[2] : location;
+}
+
 export function createPreviewIngress({ origin, token, upstreamPort, webhookSecret }) {
   if (!/^[A-Za-z0-9_-]{43,128}$/.test(token ?? "")) throw new Error("Preview ingress token is invalid");
   const expected = digest("Basic " + Buffer.from("preview:" + token).toString("base64"));
@@ -88,7 +95,12 @@ export function createPreviewIngress({ origin, token, upstreamPort, webhookSecre
       const upstream = request({
         hostname: "127.0.0.1", port: upstreamPort, method: req.method, path, headers, timeout: 30000,
       }, response => {
-        res.writeHead(response.statusCode ?? 502, { ...safeHeaders(response.headers), ...fixedHeaders });
+        const status = response.statusCode ?? 502;
+        const outgoing = safeHeaders(response.headers);
+        if (outgoing.location && [301, 302, 303, 307, 308].includes(status)) {
+          outgoing.location = checkoutLocation(outgoing.location, origin, upstreamPort);
+        }
+        res.writeHead(status, { ...outgoing, ...fixedHeaders });
         response.pipe(res);
       });
       upstream.on("error", () => res.headersSent ? res.destroy() : deny(res, 502));

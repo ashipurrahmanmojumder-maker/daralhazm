@@ -791,3 +791,8 @@ The current audit reported 11 moderate findings across seven advisories and zero
 
 - Reviewed six local commit groups against the exact synchronization plan. This public projection preserves the approved baseline and the storefront onward. Earlier local operational notes remain outside the published candidate.
 - Publishing requires separate approval of the exact commit and fresh external deployment-trigger verification.
+
+## Protected Preview checkout redirects (2026-12-21, UAE)
+
+- Rebase checkout redirects from the private Next listener onto the configured HTTPS Preview origin. Preserve encoded queries, cookies, status and private noindex headers. Leave external destinations unchanged.
+- Local HTTP regression tests cover English canonicalization, Arabic confirmation and Arabic checkout returns using a stub upstream. No live checkout or database access. Review only, no deployment.
