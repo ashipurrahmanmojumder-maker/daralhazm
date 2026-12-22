@@ -1,3 +1,4 @@
+import { previewCodEnabled } from "@/src/lib/preview-cod";
 import { prisma } from "@/src/lib/db";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -559,14 +560,15 @@ export const OrderResolvers = {
             include: orderRelations,
           });
 
-          if (paymentLifecycleEnabled()) {
+          const previewCod = createdOrder.paymentMethod === "COD" && previewCodEnabled();
+          if (paymentLifecycleEnabled() || previewCod) {
             await tx.inventoryReservation.createMany({
               data: createdOrder.items.map(item => ({
                 orderItemId: item.id, quantity: item.quantity,
                 expiresAt: new Date(checkoutExpiry(createdOrder.createdAt) * 1000),
               })),
             });
-            if (createdOrder.paymentMethod === "COD") await queueOrderEmail(tx, createdOrder.id, "received", context.emailLocale);
+            if (!previewCod && createdOrder.paymentMethod === "COD") await queueOrderEmail(tx, createdOrder.id, "received", context.emailLocale);
           }
 
           // D. Create Internal Notification
@@ -588,7 +590,7 @@ export const OrderResolvers = {
 
         // A. Send Email Invoice (ONLY FOR COD)
         // For Stripe, the Webhook should send the email after payment success.
-        if (orderInput.paymentMethod === "COD" && !paymentLifecycleEnabled()) {
+        if (orderInput.paymentMethod === "COD" && !previewCodEnabled() && !paymentLifecycleEnabled()) {
           after(async () => {
             await sendOrderConfirmationEmail(order, { firstName: input.firstName, email: input.email }, context.emailLocale)
               .catch(() => console.error("Order confirmation could not be sent"));
@@ -596,7 +598,7 @@ export const OrderResolvers = {
         }
 
         // B. Push notifications
-        if (!paymentLifecycleEnabled()) {
+        if (!paymentLifecycleEnabled() && !previewCodEnabled()) {
           after(async () => {
             await sendPushToAll({
               title: "New Order",
@@ -644,8 +646,9 @@ export const OrderResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
+        const auditedCod = previewCodEnabled();
         const relations = { user: true, items: { include: { product: true } } } as const;
-        if (args.status === "CANCELLED" && paymentLifecycleEnabled()) {
+        if (!auditedCod && args.status === "CANCELLED" && paymentLifecycleEnabled()) {
           const order = await prisma.order.findUnique({ where: { id: args.id }, include: relations });
           if (order?.paymentMethod !== "COD" || (order.status !== "PENDING" && order.status !== "PROCESSING")) {
             throw new Error("Order is not eligible for manual cancellation");
@@ -657,7 +660,7 @@ export const OrderResolvers = {
         const filter = fulfillmentFilter(args.status);
         if (!filter) throw new Error("Unsupported order transition");
         const update = (client: Pick<typeof prisma, "order">) => client.order.update({
-          where: { ...filter, id: args.id }, data: { status: args.status }, include: relations,
+          where: { ...filter, id: args.id, ...(auditedCod ? { AND: { paymentMethod: "STRIPE" as const } } : {}) }, data: { status: args.status }, include: relations,
         });
         const updatedOrder = paymentLifecycleEnabled() && args.status === "SHIPPED"
           ? await prisma.$transaction(async tx => {

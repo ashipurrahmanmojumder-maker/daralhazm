@@ -26,6 +26,7 @@ import { useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
+import CodLifecycle from "@/src/components/admin/CodLifecycle";
 import { toast } from "sonner";
 import { formatTimestamp, handleDownload } from "@/src/lib/utils";
 import { GET_ORDER_BY_ID } from "@/src/modules/order/operations";
@@ -197,8 +198,9 @@ export default function OrderDetails() {
   );
 
   const order: Order = data?.orderById;
+  const cancellations = process.env.NODE_ENV === "development" ? ["CANCELLED"] : [];
   const nextStatuses = order?.paymentMethod === "COD" && order.paymentStatus === "PENDING"
-    ? ({ PENDING: ["PROCESSING", "CANCELLED"], PROCESSING: ["SHIPPED", "CANCELLED"], SHIPPED: ["DELIVERED"] } as Record<string, string[]>)[order.status] ?? []
+    ? ({ PENDING: ["PROCESSING", ...cancellations], PROCESSING: ["SHIPPED", ...cancellations], SHIPPED: ["DELIVERED"] } as Record<string, string[]>)[order.status] ?? []
     : order?.paymentMethod === "STRIPE" && order.paymentStatus === "PAID"
       ? ({ PROCESSING: ["SHIPPED"], SHIPPED: ["DELIVERED"] } as Record<string, string[]>)[order.status] ?? []
       : [];
@@ -328,7 +330,8 @@ export default function OrderDetails() {
               </Button>
 
               {/* Update Status Dialog */}
-              <Dialog.Root open={isEditing} onOpenChange={setIsEditing}>
+              <CodLifecycle key={order.id} order={order} refresh={() => refetch()}>
+              {nextStatuses.length > 0 && <Dialog.Root open={isEditing} onOpenChange={setIsEditing}>
                 <Dialog.Trigger asChild>
                   <Button variant="luxury" size="sm">
                     <Edit3 className="w-4 h-4 mr-2" />
@@ -396,7 +399,8 @@ export default function OrderDetails() {
                     </div>
                   </Dialog.Content>
                 </Dialog.Portal>
-              </Dialog.Root>
+              </Dialog.Root>}
+              </CodLifecycle>
             </div>
           </div>
         </div>

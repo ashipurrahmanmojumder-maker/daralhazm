@@ -318,6 +318,7 @@ model Order {
   items               OrderItem[]
   paymentAttempts PaymentAttempt[]
   codCollections CodCollection[]
+  codEvents CodEvent[]
   emailOutbox EmailOutbox[]
 }
 
@@ -911,4 +912,23 @@ enum ReconciliationJobState {
   RUNNING
   COMPLETED
   DEAD
+}
+
+model CodEvent {
+  requestKey String @id
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  operatorId String
+  before OrderStatus
+  after OrderStatus
+  outcome String
+  reason String?
+  legacyVerified Boolean @default(false)
+  restoredUnits Int @default(0)
+  expectedMinor Int?
+  receivedMinor Int?
+  courierReference String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([orderId, createdAt])
 }
