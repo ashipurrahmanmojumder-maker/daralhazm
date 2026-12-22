@@ -830,3 +830,8 @@ The current audit reported 11 moderate findings across seven advisories and zero
 - Order invoices use the same AED formatter for printed amounts and the sum of displayed line totals in fils. Show a signed rounding adjustment before subtotal only when the displayed lines differ from the checkout subtotal. The adjustment is explanatory and is never added to the recorded charge.
 - Native order tests passed (11). Mocked route and invoice component checks covered positive, negative and zero adjustments. The reported example displays AED 1.00 + AED 2.00 + AED 0.01 = AED 3.01, with the AED 11.14 grand total preserved. A local check reconciled 10,000 synthetic baskets.
 - Independent PDF stream inspection and the full project checks are pending on this revision. Keep Preview on hold. No deployment, migration or live order activity.
+
+## Step 7.3G — Invoice header spacing (2026-12-22, UAE)
+
+- Replaced the absolute watermark with a normal heading above the invoice number, date and payment status. Reserved a 160-point right column and a 16-point gutter. Amounts, checkout and payment behavior are unchanged.
+- Passed 16 mocked component cases covering logo presence, short and long item lists, and four payment states. Helvetica-Bold metrics put the heading at 90.46 points. Real PDF rendering and pagination need independent visual verification before Preview deployment.

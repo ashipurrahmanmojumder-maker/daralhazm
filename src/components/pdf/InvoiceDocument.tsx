@@ -49,6 +49,10 @@ const styles = StyleSheet.create({
   },
   brandColumn: {
     flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    marginRight: 16,
   },
   logo: {
     width: 80,
@@ -70,18 +74,17 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   invoiceTitleColumn: {
+    width: 160,
+    flexShrink: 0,
+    flexDirection: "column",
     alignItems: "flex-end",
-    justifyContent: "flex-end",
   },
   invoiceTitle: {
-    fontSize: 32,
+    fontSize: 22,
     fontFamily: "Helvetica-Bold",
     color: colors.accent,
     textTransform: "uppercase",
-    opacity: 0.1,
-    position: "absolute",
-    top: -10,
-    right: 0,
+    marginBottom: 8,
   },
   invoiceMetaText: {
     fontSize: 10,
@@ -290,7 +293,7 @@ const InvoiceDocument = ({
           <Text style={styles.brandSub}>{companyInfo.sub}</Text>
           <Text style={[styles.brandSub, { marginTop: 4 }]}>{companyInfo.legal}</Text>
         </View>
-        <View style={styles.invoiceTitleColumn}>
+        <View style={styles.invoiceTitleColumn} wrap={false}>
           <Text style={styles.invoiceTitle}>INVOICE</Text>
           <Text style={styles.invoiceMetaText}>Invoice #: <Text style={styles.invoiceMetaValue}>{data.id.slice(-6).toUpperCase()}</Text></Text>
           <Text style={styles.invoiceMetaText}>Date: <Text style={styles.invoiceMetaValue}>{data.issueDate}</Text></Text>
