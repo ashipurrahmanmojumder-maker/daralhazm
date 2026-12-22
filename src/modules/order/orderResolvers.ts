@@ -462,6 +462,7 @@ export const OrderResolvers = {
 
         const finalTotal = Number((calculatedSubtotal - discountAmount + deliveryCost + codFee + giftCardFee + vatAmount).toFixed(2));
         const amount = toAedMinorUnits(finalTotal);
+        // COD permits a zero balance. Confirm AED 0 against delivery evidence after delivery.
         if (amount === null || (input.paymentMethod === "STRIPE" && amount < minimumStripeAedMinor)) {
           throw new Error("Order total is outside the supported payment range.");
         }

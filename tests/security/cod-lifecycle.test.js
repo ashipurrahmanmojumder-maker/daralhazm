@@ -75,3 +75,16 @@ test("uses session actor, invalidates only after committed cancellation", async 
   expect(applyCod).toHaveBeenCalledWith("transaction", "verified-admin", cancel);
   expect(invalidateProducts).toHaveBeenCalledTimes(1);
 });
+
+test("zero receipt passes strict validation and duplicate submissions return conflict", async () => {
+  const input = { ...inspect, action: "COLLECT", confirmed: true, expected: "DELIVERED",
+    courierReference: "Delivery", requestKey: cancel.requestKey, receivedMinor: 0 };
+  applyCod.mockResolvedValueOnce("VERIFIED").mockResolvedValueOnce(null);
+  expect((await post(input)).status).toBe(200);
+  expect(applyCod).toHaveBeenCalledWith("transaction", "verified-admin", input);
+  expect((await post({ ...input, requestKey: "7d43d2e5-103b-4b88-b7ac-fb3fb4ff78d2" })).status).toBe(409);
+  for (const correctionReason of [" ", "x", "x".repeat(241)]) {
+    expect((await post({ ...input, correctionReason })).status).toBe(400);
+  }
+  expect(applyCod).toHaveBeenCalledTimes(2);
+});

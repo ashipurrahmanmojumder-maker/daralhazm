@@ -38,6 +38,7 @@ export default function CodLifecycle({ order, children, refresh }: {
   const [reason, setReason] = useState("");
   const [verified, setVerified] = useState(false);
   const [amount, setAmount] = useState("");
+  const [correction, setCorrection] = useState("");
   const [reference, setReference] = useState("");
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
@@ -63,7 +64,8 @@ export default function CodLifecycle({ order, children, refresh }: {
     const body = {
       action, orderId: order.id, expected: order.status, confirmed: true,
       ...(action === "CANCELLED" && { reason, legacyVerified: verified }),
-      ...(action === "COLLECT" && { receivedMinor: minor, courierReference: reference }),
+      ...(action === "COLLECT" && { receivedMinor: minor, courierReference: reference.trim(),
+        correctionReason: correction.trim() || undefined }),
     };
     const fingerprint = JSON.stringify(body);
     if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: crypto.randomUUID() };
@@ -100,16 +102,23 @@ export default function CodLifecycle({ order, children, refresh }: {
         </fieldset>}
         {pending && order.status === "DELIVERED" && <fieldset className="space-y-2" disabled={busy}>
           <label>Cash received (AED)<input className={field} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-          <label>Courier receipt reference<input className={field} value={reference} maxLength={120} onChange={e => setReference(e.target.value)} /></label>
-          <Button disabled={minor === null || !reference.trim()} onClick={() => submit("COLLECT",
+          {order.totalAmount === 0 && <p>Confirm zero cash with a delivery reference. Any cash received needs review.</p>}
+          <label>Courier receipt or delivery reference<input className={field} value={reference} maxLength={120} onChange={e => setReference(e.target.value)} /></label>
+          <label>Correction reason (only when changing the amount for a previous reference)
+            <input className={field} value={correction} maxLength={240} onChange={e => setCorrection(e.target.value)} />
+          </label>
+          <Button disabled={minor === null || !reference.trim() || (!!correction.trim() && correction.trim().length < 3)}
+            onClick={() => submit("COLLECT",
+            minor === 0 && order.totalAmount === 0 ? "Confirm delivery with no cash due and mark the zero balance settled?" :
             minor === toAedMinorUnits(order.totalAmount) ? "Confirm receipt of AED " + amount + " and mark paid?" :
-              "Record AED " + amount + " as a discrepancy and leave payment pending?")}>Record cash</Button>
+              "Record AED " + amount + " as a discrepancy and leave payment pending?")}>{correction.trim() ? "Record correction" : order.totalAmount === 0 ? "Record delivery balance" : "Record cash"}</Button>
         </fieldset>}
         <h3 className="font-semibold">Latest COD actions (up to 100)</h3>
         {!history.events.length && <p>No recorded actions.</p>}
         <ol className="space-y-2 break-words text-sm">{history.events.map(row => <li key={row.requestKey}>
           {new Date(row.createdAt).toLocaleString()} · {row.operatorId} · {row.before} → {row.outcome}
-          {row.reason && <p>{row.reason} · {row.restoredUnits} units restored{row.legacyVerified && " · legacy deduction verified"}</p>}
+          {row.reason && row.receivedMinor !== null && <p>Correction: {row.reason}</p>}
+          {row.reason && row.receivedMinor === null && <p>{row.reason} · {row.restoredUnits} units restored{row.legacyVerified && " · legacy deduction verified"}</p>}
           {row.receivedMinor !== null && row.expectedMinor !== null && <p>AED {(row.receivedMinor / 100).toFixed(2)} received of {(row.expectedMinor / 100).toFixed(2)} · {row.courierReference}</p>}
         </li>)}</ol>
         <Dialog.Close asChild><Button variant="outline">Close</Button></Dialog.Close>

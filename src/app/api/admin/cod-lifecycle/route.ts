@@ -19,7 +19,8 @@ const actions = z.union([
   z.strictObject({ ...command, action: z.literal("CANCELLED"), reason: z.string().trim().min(3).max(240),
     legacyVerified: z.boolean() }),
   z.strictObject({ ...command, action: z.literal("COLLECT"), receivedMinor: z.number().int().min(0).max(99_999_999),
-    courierReference: z.string().trim().min(1).max(120) }),
+    courierReference: z.string().trim().min(1).max(120),
+    correctionReason: z.string().trim().min(3).max(240).optional() }),
 ]);
 
 function reply(data: object, status = 200) {
@@ -54,7 +55,9 @@ export async function POST(request: Request) {
         events: order.codEvents }) : conflict();
     }
     const outcome = await prisma.$transaction(tx => applyCod(tx, actor, input));
-    if (!outcome) return conflict();
+    if (!outcome) return input.action === "COLLECT"
+      ? reply({ error: "Check delivery and receipt history. Duplicate amounts for the same reference are blocked. A changed amount requires a correction reason." }, 409)
+      : conflict();
     if (outcome === "CANCELLED") await invalidateProducts();
     return reply({ outcome });
   } catch {

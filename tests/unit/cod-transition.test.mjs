@@ -25,7 +25,7 @@ function fixture(status = "PENDING") {
     items: [1, 2].map(quantity => ({ id: String(quantity), productId: "p", quantity,
       inventoryReservation: { quantity, releasedAt: null, consumedAt: null } })),
   };
-  const events = [], receipts = [];
+  const events = [], receipts = order.codCollections;
   let stock = 4, locked = false;
   const tx = {
     $queryRaw(sql, id) { assert.match(sql.join("?"), /FOR UPDATE/); assert.equal(id, "fixture"); locked = true; },
@@ -124,7 +124,7 @@ test("shipment consumes reservations, blocks cancellation and permits delivery",
 test("discrepancy stays pending, exact receipt marks paid and binds replay to operator and payload", async () => {
   const f = fixture("DELIVERED");
   for (const receivedMinor of [-1, 0.5, 100_000_000]) assert.equal(await f.run({ ...cash, receivedMinor }), null);
-  assert.equal(await f.run({ ...cash, requestKey: "short", receivedMinor: 300 }), "DISCREPANCY");
+  assert.equal(await f.run({ ...cash, requestKey: "short", courierReference: "other", receivedMinor: 300 }), "DISCREPANCY");
   assert.equal(f.order.paymentStatus, "PENDING");
   assert.equal(await f.run(cash), "VERIFIED");
   assert.equal(await f.run(cash), "VERIFIED");
@@ -158,7 +158,69 @@ for (const [locale, cancelled, due, paid] of [
     const g = fixture("DELIVERED");
     await g.run({ ...cash, requestKey: "over", receivedMinor: 302 });
     assert.equal(t(orderTotalLabel(g.order.paymentStatus)), due);
-    await g.run(cash);
+    await g.run({ ...cash, correctionReason: "Rechecked receipt" });
     assert.equal(t(orderTotalLabel(g.order.paymentStatus)), paid);
   });
 }
+
+test("zero balance requires delivery evidence, settles once and retains an exact zero audit", async () => {
+  const f = fixture("DELIVERED");
+  f.order.totalAmount = 0;
+  const zero = { ...cash, receivedMinor: 0 };
+  assert.equal(await f.run({ ...zero, courierReference: " " }), null);
+  assert.equal(await f.run(zero), "VERIFIED");
+  assert.equal(await f.run(zero), "VERIFIED");
+  assert.equal(await f.run({ ...zero, requestKey: "new" }), null);
+  assert.equal(f.order.paymentStatus, "PAID");
+  assert.deepEqual(f.receipts.map(r => r.amountMinor), [0]);
+  assert.deepEqual(f.events.map(e => [e.expectedMinor, e.receivedMinor, e.outcome]), [[0, 0, "VERIFIED"]]);
+});
+
+test("positive cash against zero due and zero cash against a positive total stay pending", async () => {
+  for (const [due, receivedMinor] of [[0, 1], [3.01, 0]]) {
+    const f = fixture("DELIVERED");
+    f.order.totalAmount = due;
+    assert.equal(await f.run({ ...cash, receivedMinor }), "DISCREPANCY");
+    assert.equal(f.order.paymentStatus, "PENDING");
+    assert.equal(f.events[0].receivedMinor, receivedMinor);
+  }
+});
+
+test("fresh keys and other operators cannot duplicate a discrepancy or disguise it as a correction", async () => {
+  const f = fixture("DELIVERED");
+  const short = { ...cash, receivedMinor: 300 };
+  assert.equal(await f.run(short), "DISCREPANCY");
+  assert.equal(await f.run(short), "DISCREPANCY");
+  for (const correctionReason of [undefined, "Rechecked amount"]) {
+    assert.equal(await f.run({ ...short, requestKey: "fresh", courierReference: "  RECEIPT ", correctionReason }, "other"), null);
+  }
+  assert.equal(f.receipts.length, 1);
+  assert.equal(f.events.length, 1);
+  assert.equal(f.order.paymentStatus, "PENDING");
+});
+
+test("correcting cash preserves history, rejects prior versions and binds the reason to replay", async () => {
+  const f = fixture("DELIVERED");
+  const amend = { ...cash, requestKey: "second", receivedMinor: 299, correctionReason: "Receipt rechecked" };
+  assert.equal(await f.run(amend), null);
+  await f.run({ ...cash, receivedMinor: 300 });
+  assert.equal(await f.run({ ...amend, correctionReason: undefined }), null);
+  assert.equal(await f.run(amend), "DISCREPANCY");
+  assert.equal(await f.run(amend), "DISCREPANCY");
+  assert.equal(await f.run({ ...amend, correctionReason: "Different" }), null);
+  assert.equal(await f.run({ ...amend, requestKey: "third", receivedMinor: 300 }), null);
+  assert.equal(await f.run({ ...amend, requestKey: "final", receivedMinor: 301 }), "VERIFIED");
+  assert.deepEqual(f.receipts.map(r => r.amountMinor), [300, 299, 301]);
+  assert.deepEqual(f.events.map(e => e.reason), [null, "Receipt rechecked", "Receipt rechecked"]);
+  assert.equal(f.order.paymentStatus, "PAID");
+});
+
+test("receipt references containing punctuation match literally and only within one order", async () => {
+  const f = fixture("DELIVERED");
+  for (const ref of ["INV_2", "INV%2", "INV12"]) {
+    assert.equal(await f.run({ ...cash, requestKey: ref, courierReference: ref, receivedMinor: 300 }), "DISCREPANCY");
+  }
+  const other = fixture("DELIVERED");
+  assert.equal(await other.run({ ...cash, courierReference: "INV_2", receivedMinor: 300 }), "DISCREPANCY");
+  assert.equal(f.events.length, 3);
+});
