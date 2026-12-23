@@ -24,11 +24,45 @@ export function aed(value: number) {
   return "AED " + value.toLocaleString("en-AE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-type Gallery = { featuredImage: number; images?: { url: string }[] };
-export function orderThumbnail(product: Gallery) {
+// Only these files ship with the app. Never resolve an arbitrary database path as a local request.
+const localPhotos = new Set([
+  "/images/products/al-noor-preview-detail.webp",
+  "/images/products/al-noor-preview.webp",
+  "/images/products/atlas-wood-preview.webp",
+  "/images/products/bakhoor-maali-preview.webp",
+  "/images/products/dahab-concentrate-preview.webp",
+  "/images/products/green-scent-preview.webp",
+  "/images/products/heritage-discovery-preview.webp",
+  "/images/products/jasmine-veil-preview.webp",
+  "/images/products/layali-amber-preview.webp",
+  "/images/products/sadeem-oud-preview.webp",
+  "/images/products/silk-musk-preview.webp",
+]);
+
+function trustedPhoto(url: string) {
+  if (typeof url !== "string") return false;
+  if (localPhotos.has(url)) return true;
+
+  // Check the original path before a browser can normalize dot segments out of /image/upload/.
+  const upload = /^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/([^?#]+)(?:\?[^#]*)?$/.exec(url);
+  if (!upload || /[\s\\\p{Cc}]/u.test(url)) return false;
+  try {
+    return upload[1].split("/").every(part => {
+      const decoded = decodeURIComponent(part);
+      return decoded !== "" && decoded !== "." && decoded !== ".." &&
+        !/[/\\%?#\p{Cc}]|\.svgz?$/iu.test(decoded);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export type ProductGallery = { featuredImage: number; images?: { url: string }[] };
+
+export function orderThumbnail(product: ProductGallery, failed: readonly string[] = []) {
   const images = product.images ?? [];
   for (const image of [images[product.featuredImage], ...images]) {
-    if (image && /^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/[^\s\\]+$/.test(image.url)) {
+    if (image && !failed.includes(image.url) && trustedPhoto(image.url)) {
       return image.url;
     }
   }

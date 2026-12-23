@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { aed, cancellationAllowed, customerName, orderDate, orderReference, orderSearchTerms, orderThumbnail } from "../../src/lib/admin-orders.ts";
 import { growthPercent, paidOrderAverage, reportingWindow } from "../../src/lib/marketing/reporting.ts";
@@ -55,6 +56,49 @@ test("order images use the featured trusted upload and fail closed for unexpecte
     assert.equal(orderThumbnail({ featuredImage: 0, images: [{ url }] }), null);
   }
   assert.equal(orderThumbnail({ featuredImage: 0 }), null);
+});
+
+test("every bundled product WebP is accepted at its exact local path", () => {
+  const names = readdirSync(new URL("../../public/images/products/", import.meta.url));
+  assert.ok(names.includes("sadeem-oud-preview.webp"));
+  for (const name of names.filter(name => name.endsWith(".webp"))) {
+    const url = "/images/products/" + name;
+    assert.equal(orderThumbnail({ featuredImage: 0, images: [{ url }] }), url);
+  }
+});
+
+test("arbitrary local files, aliases, schemes and unsafe Cloudinary paths are rejected", () => {
+  const local = "/images/products/sadeem-oud-preview.webp";
+  const cloud = "https://res.cloudinary.com/demo/image/upload/";
+  for (const url of [
+    "", null, undefined, [local], "/images/products/unlisted.webp", "/images/products/file.svg",
+    "/api/admin/orders", "/" + local, "." + local, "https://example.test" + local,
+    local + "?v=1", local + "#fragment", local + "\n", " " + local, local.replace("sadeem", "%73adeem"),
+    local.replace("products/", "products/../products/"), local.replace("products/", "products\\"),
+    "/images/products/%2e%2e/api", "//res.cloudinary.com/demo/image/upload/a.png",
+    "data:image/png;base64,AA", "blob:https://example.test/a", "javascript:alert(1)",
+    "https://res.cloudinary.com@evil.test/demo/image/upload/a", "https://res.cloudinary.com:8443/demo/image/upload/a",
+    "https://res.cloudinary.com/demo/image/fetch/a", "https://res.cloudinary.com/demo/video/upload/a",
+    "http://res.cloudinary.com/demo/image/upload/a", cloud, cloud + "?x", cloud + "x#fragment",
+    cloud + "../fetch/x", cloud + "%2e./x", cloud + "folder/%252e%252e/x", cloud + "a%2fb",
+    cloud + "a%5Cb", cloud + "bad%xx", cloud + "a\\b", cloud + "bad name", cloud + "a%00.jpg",
+    cloud + "bad\nname", cloud + "bad.SVG", cloud + "a//b", cloud + "folder/",
+  ]) {
+    assert.equal(orderThumbnail({ featuredImage: 0, images: [{ url }] }), null, String(url));
+  }
+});
+
+test("mixed galleries prefer the featured photo, skip failures and never retry duplicates", () => {
+  const local = "/images/products/silk-musk-preview.webp";
+  const cloud = "https://res.cloudinary.com/qa-store/image/upload/c_fill,w_128/v42/products/oud%20spray.jpg?_a=fixture";
+  const images = [{ url: "/api/private" }, { url: local }, { url: cloud }, { url: cloud }];
+  const gallery = { featuredImage: 2, images };
+  assert.equal(orderThumbnail(gallery), cloud);
+  assert.equal(orderThumbnail({ featuredImage: 0, images }), local);
+  assert.equal(orderThumbnail({ featuredImage: -1, images }), local);
+  assert.equal(orderThumbnail(gallery, [cloud]), local);
+  assert.equal(orderThumbnail(gallery, [local, cloud]), null);
+  assert.equal(orderThumbnail({ featuredImage: 0, images: [] }), null);
 });
 
 test("legacy cancellation requires a meaningful reason and explicit stock verification", () => {

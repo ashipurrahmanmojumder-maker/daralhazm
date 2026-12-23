@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import AdminProductImage from "@/src/components/admin/AdminProductImage";
 import Link from "next/link";
 import {
   Plus,
@@ -37,6 +37,7 @@ const GET_PRODUCTS = gql`
       id
       name
       slug
+      featuredImage
       images {
         url
       }
@@ -370,13 +371,8 @@ export default function ProductsPage() {
                     {/* Product Info */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-4">
-                        <div className="relative h-12 w-12 rounded-lg overflow-hidden border border-border bg-muted">
-                          <Image
-                            src={product.images?.[0]?.url || "/placeholder.svg"}
-                            alt={product.name}
-                            fill
-                            className="object-cover"
-                          />
+                        <div className="relative h-12 w-12 shrink-0 rounded-lg overflow-hidden border border-border bg-muted">
+                          <AdminProductImage product={product} size={48} />
                         </div>
                         <div className="max-w-[200px]">
                           <div className="flex items-center gap-2">

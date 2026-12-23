@@ -3,7 +3,6 @@
 import { localSalePreview } from "@/src/lib/checkout-money";
 
 import { useEffect, useState, useRef, useMemo } from "react";
-import Image from "next/image";
 import { gql, useMutation, useQuery } from "@apollo/client";
 import { toast } from "sonner";
 import {
@@ -22,7 +21,7 @@ import {
 } from "lucide-react";
 
 import Loading from "@/src/components/layout/Loading";
-import { orderThumbnail } from "@/src/lib/admin-orders";
+import AdminProductImage from "@/src/components/admin/AdminProductImage";
 import { CREATE_SALE } from "@/src/modules/sales/oprations";
 
 const SALE_PRODUCTS = gql`
@@ -238,12 +237,7 @@ export default function POSPage() {
                   className="group relative flex flex-col bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 hover:shadow-lg transition-all duration-200 text-left"
                 >
                   <div className="relative w-full aspect-square bg-muted">
-                    <Image
-                      src={orderThumbnail(p) || "/placeholder.svg"} sizes="180px"
-                      alt=""
-                      fill
-                      className="object-contain"
-                    />
+                    <AdminProductImage product={p} size={180} />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
                   </div>
 
@@ -317,12 +311,7 @@ export default function POSPage() {
               >
                 {/* Thumbnail */}
                 <div className="relative w-14 h-14 rounded-md overflow-hidden shrink-0 border border-border bg-muted">
-                  <Image
-                    src={orderThumbnail(item) || "/placeholder.svg"} sizes="56px"
-                    alt=""
-                    fill
-                    className="object-contain"
-                  />
+                  <AdminProductImage product={item} size={56} />
                 </div>
 
                 {/* Info & Controls */}

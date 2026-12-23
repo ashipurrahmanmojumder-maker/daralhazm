@@ -28,9 +28,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
 import CodLifecycle from "@/src/components/admin/CodLifecycle";
 import { toast } from "sonner";
-import Image from "next/image";
-import cloudinaryLoader from "@/src/lib/imageLoader";
-import { customerName, orderDate, orderReference, orderThumbnail } from "@/src/lib/admin-orders";
+import AdminProductImage from "@/src/components/admin/AdminProductImage";
+import { customerName, orderDate, orderReference } from "@/src/lib/admin-orders";
 import { formatInvoiceCurrency, invoiceAmounts } from "@/src/lib/order-presentation";
 import { handleDownload } from "@/src/lib/utils";
 import { GET_ADMIN_ORDER_BY_ID } from "@/src/modules/order/operations";
@@ -137,19 +136,6 @@ const StatusBadge = ({
     </span>
   );
 };
-
-function ItemPhoto({ product }: { product: OrderItem["product"] }) {
-  const url = orderThumbnail(product);
-  const [failed, setFailed] = useState<string>();
-  return (
-    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
-      {url && failed !== url
-        ? <Image loader={cloudinaryLoader} src={url} width={64} height={64} alt=""
-            className="h-full w-full object-contain" onError={() => setFailed(url)} />
-        : <Package className="h-7 w-7 text-muted-foreground" aria-label="No photo available" />}
-    </div>
-  );
-}
 
 // Copy Button Component
 const CopyButton = ({ text, label }: { text: string; label: string }) => (
@@ -451,7 +437,9 @@ export default function OrderDetails() {
                     key={item.id}
                     className="flex flex-wrap items-start gap-3 p-4"
                   >
-                    <ItemPhoto product={item.product} />
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-muted">
+                      <AdminProductImage product={item.product} size={64} />
+                    </div>
                     <div className="min-w-0 flex-1">
 
                       <h4 className="font-medium text-foreground text-lg">

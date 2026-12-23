@@ -1,10 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useQuery, useMutation } from "@apollo/client";
+import Products from "@/src/app/(admin)/dashboard/products/page";
+import Sales from "@/src/app/(admin)/dashboard/sales/page";
 import Dashboard from "@/src/app/(admin)/dashboard/page";
 import Orders from "@/src/app/(admin)/dashboard/orders/page";
 import OrderDetails from "@/src/app/(admin)/dashboard/orders/[id]/page";
 
+jest.mock("@/src/hooks/useCategories", () => ({ useCategories: () => ({ data: [] }) }));
 jest.mock("@apollo/client", () => ({
   ...jest.requireActual("@apollo/client"),
   useQuery: jest.fn(),
@@ -63,5 +66,32 @@ test("order details show the image, rounding and recorded total without inventin
   expect(html.match(/3\.01/g)).toHaveLength(2);
   expect(html).toContain("Contact on this order");
   expect(html).not.toContain("Customer since");
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["order details", OrderDetails],
+  ["product list", Products],
+  ["sales catalog", Sales],
+])("%s renders local files directly, transforms Cloudinary only and hides unsafe URLs", (_, Page) => {
+  const local = "/images/products/sadeem-oud-preview.webp";
+  const cloud = "https://res.cloudinary.com/qa/image/upload/";
+  const unsafe = "https://attacker.invalid/missing.png";
+  const products = [[cloud + "other.jpg", local], [cloud + "photo.jpg", unsafe], [unsafe]].map((urls, i) => ({
+    id: "product" + i, name: ["عود", "Musk", "Missing"][i], slug: "fixture" + i,
+    price: 1, quantity: 2, status: "active", featuredImage: 1, images: urls.map(url => ({ url })),
+  }));
+  const items = products.map(product => ({ id: product.id, product, price: 1, quantity: 1 }));
+  const mutate = jest.fn();
+  useMutation.mockReturnValue([mutate, {}]);
+  useQuery.mockReturnValue({ data: { products, orderById: { ...order, items } } });
+  const html = render(Page);
+  expect(html).toContain("عود");
+  expect(html).toContain("Musk");
+  expect(html).toContain('src="' + local + '"');
+  expect(html).toContain(cloud + "f_auto,c_limit,w_");
+  expect(html).toContain("/photo.jpg");
+  expect(html).toContain("No photo available");
+  expect(html).not.toMatch(/attacker\.invalid|other\.jpg|_next\/image/);
   expect(mutate).not.toHaveBeenCalled();
 });

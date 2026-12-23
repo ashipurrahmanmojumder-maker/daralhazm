@@ -8,7 +8,8 @@
       "review/checkout-confirmation-redirect": false,
       "review/step-7-3-orders-invoices": false,
       "review/step-7-4a-order-lifecycle": false,
-      "review/step-7-5-admin-dashboard": false
+      "review/step-7-5-admin-dashboard": false,
+      "review/step-7-5d-admin-product-images": false
     }
   }
 }
