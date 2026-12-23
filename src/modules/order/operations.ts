@@ -60,6 +60,16 @@ export const GET_ORDER_BY_ID = gql`
   ${orderDetailFields}
 `;
 
+export const GET_ADMIN_ORDER_BY_ID = gql`
+  query GetAdminOrderById($id: ID!) {
+    orderById(id: $id) {
+      ...OrderDetailFields
+      items { product { featuredImage images { url } } }
+    }
+  }
+  ${orderDetailFields}
+`;
+
 export const GET_ORDER_BY_ID_WITH_ANALYTICS = gql`
   query getOrderByIdWithAnalytics($id: ID!, $email: String) {
     orderById(id: $id, email: $email) {

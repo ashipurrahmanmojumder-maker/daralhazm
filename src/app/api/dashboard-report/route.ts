@@ -4,7 +4,7 @@ import { prisma } from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 import path from "path";
-import { confirmedOrder } from "@/src/lib/marketing/reporting";
+import { dayMs, reportingWindow } from "@/src/lib/marketing/reporting";
 
 export async function GET(req: Request) {
   const actor = await getSessionUserId();
@@ -13,61 +13,46 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const days = Number(url.searchParams.get("days") ?? "7");
   if (!Number.isInteger(days) || days < 1 || days > 90) return new Response("Invalid reporting period", { status: 400 });
-  const endDate = new Date();
-  endDate.setHours(0, 0, 0, 0);
-  endDate.setDate(endDate.getDate() + 1);
-  const startDate = new Date(endDate);
-  startDate.setDate(startDate.getDate() - days);
+  const { current } = reportingWindow(days);
+  const { gte: startDate, lte: endDate } = current;
+  const dateLabel = (date: Date) => date.toLocaleDateString("en-GB", { timeZone: "Asia/Dubai" });
 
-  // Aggregate data
-  const totalRevenueAgg = await prisma.order.aggregate({
-    _sum: { totalAmount: true },
-    where: { ...confirmedOrder, createdAt: { gte: startDate, lt: endDate } },
-  });
-  const totalRevenue = totalRevenueAgg._sum.totalAmount || 0;
-
-  const ordersCount = await prisma.order.count({
-    where: { createdAt: { gte: startDate, lt: endDate } },
-  });
-  const customersCount = await prisma.user.count({
-    where: { createdAt: { gte: startDate, lt: endDate } },
-  });
-  const productsCount = await prisma.product.count();
+  const customersCount = await prisma.user.count({ where: { role: { in: ["USER", "GUEST"] } } });
+  const productsCount = await prisma.product.count({ where: { status: "active" } });
 
   const topProducts = await prisma.$queryRaw<{ name: string; sales: bigint; revenue: number }[]>`
     SELECT p.name, sum(i.quantity) AS sales, sum(i.quantity * i.price) AS revenue
     FROM "OrderItem" i
     JOIN "Order" o ON o.id = i."orderId"
     JOIN "Product" p ON p.id = i."productId"
-    WHERE o."createdAt" >= ${startDate} AND o."createdAt" < ${endDate}
+    WHERE o."createdAt" >= ${startDate} AND o."createdAt" <= ${endDate}
       AND o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
     GROUP BY p.id, p.name
     ORDER BY sales DESC, p.id
     LIMIT 20
   `;
 
-  // Revenue & Orders per day
-  const revenueTrend: number[] = [];
-  const ordersPerDay: number[] = [];
-  const labels: string[] = [];
-
-  for (let i = 0; i < days; i++) {
-    const day = new Date(startDate);
-    day.setDate(startDate.getDate() + i);
-    const nextDay = new Date(day);
-    nextDay.setDate(day.getDate() + 1);
-
-    const dayOrders = await prisma.order.findMany({
-      where: { createdAt: { gte: day, lt: nextDay } },
-      select: { totalAmount: true, paymentStatus: true, status: true },
-    });
-
-    const dayRevenue = dayOrders.reduce((sum, o) =>
-      o.paymentStatus === "PAID" && o.status !== "CANCELLED" ? sum + o.totalAmount : sum, 0);
-    revenueTrend.push(dayRevenue);
-    ordersPerDay.push(dayOrders.length);
-    labels.push(day.toLocaleDateString());
+  // One bounded set of Dubai day buckets for both the totals and charts.
+  // Prisma stores createdAt as UTC timestamp without time zone.
+  const daily = await prisma.$queryRaw<{ slot: number; orders: bigint; revenue: number }[]>`
+    SELECT floor((extract(epoch FROM o."createdAt") * 1000 - ${startDate.getTime()}::bigint)
+      / ${dayMs}::numeric)::integer AS slot,
+      count(*) AS orders,
+      sum(CASE WHEN o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
+        THEN o."totalAmount" ELSE 0 END) AS revenue
+    FROM "Order" o
+    WHERE o."createdAt" >= ${startDate} AND o."createdAt" <= ${endDate}
+    GROUP BY 1
+  `;
+  const revenueTrend = Array<number>(days).fill(0);
+  const ordersPerDay = Array<number>(days).fill(0);
+  const labels = Array.from({ length: days }, (_, day) => dateLabel(new Date(startDate.getTime() + day * dayMs)));
+  for (const row of daily) {
+    revenueTrend[row.slot] = row.revenue;
+    ordersPerDay[row.slot] = Number(row.orders);
   }
+  const totalRevenue = revenueTrend.reduce((sum, value) => sum + value, 0);
+  const ordersCount = ordersPerDay.reduce((sum, value) => sum + value, 0);
 
   // Fonts
   const regularFont = path.join(
@@ -109,20 +94,19 @@ export async function GET(req: Request) {
           width: 500,
         });
     };
-    doc.on("pageAdded", addFooter);
 
     // Header
     doc
       .font("Poppins-Bold")
-      .fontSize(22)
+      .fontSize(18)
       .fillColor("#1F2937")
       .text("DAR AL-HAZM PERFUME Dashboard Report", 50, 50);
     doc
       .font("Poppins")
       .fontSize(10)
       .fillColor("#4B5563")
-      .text(`Period: Last ${days} days`, 50, 80)
-      .text(`Generated on: ${new Date().toLocaleDateString()}`, 50, 95);
+      .text(`Orders placed from ${dateLabel(startDate)} through ${dateLabel(endDate)} (Dubai)`, 50, 80)
+      .text("Confirmed value includes paid, non-cancelled orders before partial refunds.", 50, 95);
 
     doc.moveDown(2);
 
@@ -130,13 +114,13 @@ export async function GET(req: Request) {
     let y = doc.y;
     const addKPI = (label: string, value: string) => {
       doc.font("Poppins-Bold").fontSize(12).text(label, 50, y);
-      doc.font("Poppins").text(value, 180, y);
+      doc.font("Poppins").text(value, 245, y);
       y += 20;
     };
-    addKPI("Confirmed order value:", `AED ${totalRevenue.toFixed(2)}`);
-    addKPI("Total Orders:", ordersCount.toString());
-    addKPI("Total Products:", productsCount.toString());
-    addKPI("Total Customers:", customersCount.toString());
+    addKPI("Confirmed order value", `AED ${totalRevenue.toFixed(2)}`);
+    addKPI("Orders placed", ordersCount.toString());
+    addKPI("Active products now", productsCount.toString());
+    addKPI("Customer accounts now", customersCount.toString());
 
     y += 20;
 
@@ -160,24 +144,23 @@ export async function GET(req: Request) {
     drawChart("Orders", ordersPerDay, "#aa8c52");
 
     // Top Products Table
+    addFooter();
     doc.addPage();
     y = 50;
-    doc.font("Poppins-Bold").text("Top Selling Products:", 50, y);
-    y += 20;
+    doc.font("Poppins-Bold").fontSize(12).fillColor("#142e24").text("Top products from paid orders", 50, y);
+    doc.font("Poppins").fontSize(9).text("Item values before discounts, fees and tax.", 50, y + 20);
+    y += 44;
     doc.font("Poppins-Bold").text("Product Name", 50, y);
-    doc.text("Sales", 300, y);
-    doc.text("Revenue", 400, y);
+    doc.text("Units", 300, y);
+    doc.text("Item value", 400, y);
     y += 20;
 
+    if (!topProducts.length) doc.font("Poppins").text("No paid product sales in this period.", 50, y);
     for (const item of topProducts) {
-      if (y > doc.page.height - 100) {
-        doc.addPage();
-        y = 50;
-      }
-      doc.font("Poppins").text(item.name, 50, y);
+      doc.font("Poppins").text(item.name, 50, y, { width: 235, height: 28, ellipsis: true });
       doc.text(item.sales.toString(), 300, y);
       doc.text(`AED ${item.revenue.toFixed(2)}`, 400, y);
-      y += 20;
+      y += 30;
     }
 
     addFooter();

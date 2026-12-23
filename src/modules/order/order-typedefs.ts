@@ -154,7 +154,25 @@ export const OrderTypeDefs = gql`
     revenue: Float!
   }
 
+  type AdminOrderSummary {
+    id: ID!
+    firstName: String!
+    lastName: String!
+    status: OrderStatus!
+    paymentMethod: PaymentMethod!
+    paymentStatus: PaymentStatus!
+    totalAmount: Float!
+    createdAt: String!
+    deliveryDate: String
+  }
+
+  type AdminOrderPage {
+    total: Int!
+    rows: [AdminOrderSummary!]!
+  }
+
   type Query {
+    adminOrderPage(page: Int!, search: String!, status: OrderStatus): AdminOrderPage!
     allOrders: [Order!]!
     orderStats: OrderStats!
     orderById(id: ID!, email: String): Order

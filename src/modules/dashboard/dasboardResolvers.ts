@@ -1,6 +1,7 @@
 import { prisma } from "@/src/lib/db";
 import { isAdmin } from "@/src/lib/isAdmin";
-import { confirmedOrder, paidOrderAverage } from "@/src/lib/marketing/reporting";
+import { confirmedOrder, growthPercent, paidOrderAverage, reportingWindow } from "@/src/lib/marketing/reporting";
+import { customerName } from "@/src/lib/admin-orders";
 
 export const DashboardResolvers = {
   Query: {
@@ -18,30 +19,17 @@ export const DashboardResolvers = {
       const userRole = await isAdmin(userId);
       if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-
       try {
-        const now = new Date();
-        const startDate = new Date();
-        startDate.setDate(now.getDate() - timeRange);
-        startDate.setHours(0, 0, 0, 0);
-
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const priorStart = new Date(startDate.getTime() - (now.getTime() - startDate.getTime()));
-
-        const yesterdayStart = new Date(todayStart);
-        yesterdayStart.setDate(todayStart.getDate() - 1);
-
-        // Parallel queries
+        const { current, previous, todayStart } = reportingWindow(timeRange);
+        // Orders are grouped by placement date. Customers and inventory are live counts.
         const [
           revenueAgg,
-          revenueYesterdayAgg,
+          priorRevenue,
           totalOrders,
-          ordersYesterday,
+          priorOrders,
           totalCustomers,
-          customersYesterday,
           activeProducts,
-          productsYesterday,
+          paidCouponOrders,
           pendingOrders,
           lowStockItems,
           newReviews,
@@ -53,76 +41,57 @@ export const DashboardResolvers = {
           prisma.order.aggregate({
             _sum: { totalAmount: true },
             _count: { _all: true },
-            where: { ...confirmedOrder, createdAt: { gte: startDate, lte: now } },
+            where: { ...confirmedOrder, createdAt: current },
           }),
           prisma.order.aggregate({
             _sum: { totalAmount: true },
-            where: { ...confirmedOrder, createdAt: { gte: priorStart, lt: startDate } },
+            where: { ...confirmedOrder, createdAt: previous },
           }),
           prisma.order.count({
-            where: { createdAt: { gte: startDate, lte: now } },
+            where: { createdAt: current },
           }),
           prisma.order.count({
-            where: { createdAt: { gte: priorStart, lt: startDate } },
+            where: { createdAt: previous },
           }),
           prisma.user.count({ where: { role: { in: ["USER", "GUEST"] } } }),
-          prisma.user.count({
-            where: {
-              role: "USER",
-              createdAt: { gte: yesterdayStart, lt: todayStart },
-            },
-          }),
           prisma.product.count({ where: { status: "active" } }),
-          prisma.product.count({
-            where: {
-              status: "active",
-              createdAt: { gte: yesterdayStart, lt: todayStart },
-            },
+          prisma.order.count({
+            where: { ...confirmedOrder, createdAt: current, couponUsage: { isNot: null } },
           }),
           prisma.order.count({ where: { status: "PENDING" } }),
           prisma.product.count({ where: { status: "active", trackQuantity: true, quantity: { lte: prisma.product.fields.lowStockThreshold } } }),
-          prisma.review.count({ where: { createdAt: { gte: startDate } } }),
+          prisma.review.count({ where: { createdAt: current } }),
           prisma.order.count({
-            where: { status: "DELIVERED", createdAt: { gte: todayStart } },
+            where: { status: "DELIVERED", createdAt: { gte: todayStart, lte: current.lte } },
           }),
           prisma.order.findMany({
-            where: { createdAt: { gte: startDate, lte: now } },
-            orderBy: { createdAt: "desc" },
+            where: { createdAt: current },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             take: 5,
-            include: { user: true, items: { include: { product: true } } },
+            select: {
+              id: true, totalAmount: true, status: true, createdAt: true,
+              firstName: true, lastName: true,
+              user: { select: { id: true, firstName: true, lastName: true } },
+              items: { select: { quantity: true, price: true, product: { select: { id: true, name: true } } } },
+            },
           }),
           prisma.$queryRaw<{ id: string; name: string; units: bigint; value: number }[]>`
             SELECT p.id, p.name, SUM(i.quantity) AS units, SUM(i.quantity * i.price) AS value
             FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId" JOIN "Product" p ON p.id = i."productId"
-            WHERE o."createdAt" >= ${startDate} AND o."createdAt" <= ${now}
+            WHERE o."createdAt" >= ${current.gte} AND o."createdAt" <= ${current.lte}
               AND o."paymentStatus" = 'PAID' AND o.status <> 'CANCELLED'
             GROUP BY p.id, p.name ORDER BY units DESC, p.id LIMIT 5
           `,
           prisma.paymentRefund.aggregate({
-            where: { state: "SUCCEEDED", attempt: { order: { createdAt: { gte: startDate, lte: now } } } },
+            where: { state: "SUCCEEDED", attempt: { order: { createdAt: current } } },
             _sum: { amountMinor: true },
           }),
         ]);
 
         // Growth calculations
         const totalRevenue = revenueAgg._sum.totalAmount || 0;
-        const revenueYesterday = revenueYesterdayAgg._sum.totalAmount || 0;
-        const revenueGrowth =
-          revenueYesterday > 0
-            ? ((totalRevenue - revenueYesterday) / revenueYesterday) * 100
-            : 0;
-        const ordersGrowth =
-          ordersYesterday > 0
-            ? ((totalOrders - ordersYesterday) / ordersYesterday) * 100
-            : 0;
-        const customersGrowth =
-          customersYesterday > 0
-            ? ((totalCustomers - customersYesterday) / customersYesterday) * 100
-            : 0;
-        const productsGrowth =
-          productsYesterday > 0
-            ? ((activeProducts - productsYesterday) / productsYesterday) * 100
-            : 0;
+        const revenueGrowth = growthPercent(totalRevenue, priorRevenue._sum.totalAmount ?? 0);
+        const ordersGrowth = growthPercent(totalOrders, priorOrders);
 
         // Recent Orders
         const recentOrders = recentOrdersRaw.map((o) => ({
@@ -131,9 +100,10 @@ export const DashboardResolvers = {
           total: o.totalAmount,
           status: o.status,
           createdAt: o.createdAt,
-          customer: o.user
-            ? { id: o.user.id, name: `${o.user.firstName} ${o.user.lastName}` }
-            : { id: "unknown", name: "Unknown Customer" },
+          customer: {
+            id: o.user?.id ?? `guest-${o.id}`,
+            name: customerName(o) || (o.user && customerName(o.user)) || "Guest customer",
+          },
           items: o.items.map((i) => ({
             quantity: i.quantity,
             product: {
@@ -152,13 +122,15 @@ export const DashboardResolvers = {
           totalRevenue,
           averagePaidOrderValue: paidOrderAverage(totalRevenue, revenueAgg._count._all),
           confirmedRefundAmount: (confirmedRefunds._sum.amountMinor ?? 0) / 100,
-          revenueGrowth: parseFloat(revenueGrowth.toFixed(1)),
+          revenueGrowth,
+          paidOrders: revenueAgg._count._all,
+          paidCouponOrders,
           totalOrders,
-          ordersGrowth: parseFloat(ordersGrowth.toFixed(1)),
+          ordersGrowth,
           activeProducts,
-          productsGrowth: parseFloat(productsGrowth.toFixed(1)),
+          productsGrowth: null,
           totalCustomers,
-          customersGrowth: parseFloat(customersGrowth.toFixed(1)),
+          customersGrowth: null,
           pendingOrders,
           lowStockItems,
           newReviews,
@@ -166,7 +138,6 @@ export const DashboardResolvers = {
           recentOrders,
           topProducts,
         };
-
 
         return metrics;
       } catch {

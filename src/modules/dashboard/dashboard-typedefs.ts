@@ -10,6 +10,8 @@ export const dashboardTypeDefs = gql`
     averagePaidOrderValue: Float
     confirmedRefundAmount: Float
     revenueGrowth: Float
+    paidOrders: Int!
+    paidCouponOrders: Int!
     totalOrders: Int
     ordersGrowth: Float
     activeProducts: Int

@@ -1,8 +1,10 @@
 "use client";
 
+import { localSalePreview } from "@/src/lib/checkout-money";
+
 import { useEffect, useState, useRef, useMemo } from "react";
 import Image from "next/image";
-import { useMutation, useQuery } from "@apollo/client";
+import { gql, useMutation, useQuery } from "@apollo/client";
 import { toast } from "sonner";
 import {
   Search,
@@ -20,17 +22,22 @@ import {
 } from "lucide-react";
 
 import Loading from "@/src/components/layout/Loading";
-import { GET_PRODUCTS } from "@/src/modules/product/operations";
+import { orderThumbnail } from "@/src/lib/admin-orders";
 import { CREATE_SALE } from "@/src/modules/sales/oprations";
+
+const SALE_PRODUCTS = gql`
+  query SaleProducts {
+    products { id name price sku featuredImage images { url } }
+  }
+`;
 
 // --- Types ---
 type Product = {
   id: string;
   name: string;
   price: number;
-  category?: string;
+  featuredImage: number;
   sku?: string;
-  stock?: number;
   images?: { url: string }[];
 };
 
@@ -47,7 +54,6 @@ const formatCurrency = (amount: number) => {
 
 export default function POSPage() {
   // --- State ---
-  const [filtered, setFiltered] = useState<Product[]>([]);
   const [visible, setVisible] = useState<number>(20);
   const [search, setSearch] = useState<string>("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -59,20 +65,18 @@ export default function POSPage() {
   const [isGift, setIsGift] = useState<boolean>(false);
 
   // Data Fetching
-  const { data, loading: productsLoading } = useQuery(GET_PRODUCTS, {
-    fetchPolicy: "cache-and-network",
+  const { data, loading: productsLoading, error: productError, refetch } = useQuery(SALE_PRODUCTS, {
+    fetchPolicy: "no-cache",
   });
 
   const [createSale, { loading: creatingSale }] = useMutation(CREATE_SALE);
 
   const products: Product[] = useMemo(() => data?.products || [], [data?.products]);
 
-  // --- Effects ---
-  useEffect(() => {
-    if (products) {
-      setFiltered(products);
-    }
-  }, [products]);
+  const filtered = useMemo(() => {
+    const lower = search.trim().toLowerCase();
+    return products.filter(p => p.name.toLowerCase().includes(lower) || p.sku?.toLowerCase().includes(lower));
+  }, [products, search]);
 
   // Infinite Scroll Observer
   const loaderRef = useRef<HTMLDivElement | null>(null);
@@ -92,17 +96,6 @@ export default function POSPage() {
   // --- Logic ---
   const handleSearch = (text: string) => {
     setSearch(text);
-    if (!text.trim()) {
-      setFiltered(products);
-      return;
-    }
-    const lower = text.toLowerCase();
-    const res = products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(lower) ||
-        p.sku?.toLowerCase().includes(lower)
-    );
-    setFiltered(res);
     setVisible(20);
   };
 
@@ -140,30 +133,16 @@ export default function POSPage() {
   };
 
   // --- Calculations ---
-  const { subTotal, discountAmount, taxAmount, grandTotal, changeDue } =
-    useMemo(() => {
-      const sub = cart.reduce((a, b) => a + b.price * b.qty, 0);
-      const disc = (sub * discountPercent) / 100;
-      const taxable = sub - disc;
-      const tax = taxable * 0.05; // 5% VAT
-      const total = taxable + tax;
-
-      const paid = parseFloat(paidAmount) || 0;
-      const change = paymentMethod === "cash" ? paid - total : 0;
-
-      return {
-        subTotal: sub,
-        discountAmount: disc,
-        taxAmount: tax,
-        grandTotal: total,
-        changeDue: change,
-      };
-    }, [cart, discountPercent, paidAmount, paymentMethod]);
+  const totals = useMemo(() => localSalePreview(cart, discountPercent, paymentMethod === "cash" ? paidAmount : null),
+    [cart, discountPercent, paidAmount, paymentMethod]);
+  const { subTotal, discountAmount, taxAmount, grandTotal, changeDue } = totals ??
+    { subTotal: 0, discountAmount: 0, taxAmount: 0, grandTotal: 0, changeDue: 0 };
 
   const visibleProducts = filtered.slice(0, visible);
+  const itemCount = cart.reduce((sum, item) => sum + item.qty, 0);
 
   const handleCreateOrder = async () => {
-    if (cart.length === 0) return;
+    if (!totals?.canSubmit || creatingSale) return;
 
     try {
       const { data: saleData } = await createSale({
@@ -187,28 +166,29 @@ export default function POSPage() {
       if (newSaleId) {
         toast.success("Order processed successfully");
         // Open Invoice
-        window.open(`/dashboard/sales/invoice/${newSaleId}`, "_blank");
+        window.open(`/dashboard/sales/invoice/${encodeURIComponent(newSaleId)}`, "_blank", "noopener,noreferrer");
 
         // Reset State
         setCart([]);
         setPaidAmount("");
         setDiscountPercent(0);
         setIsGift(false);
+        void refetch().catch(() => toast.error("Refresh the catalog before the next sale."));
       }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to process order. Please try again.");
+    } catch {
+      toast.error("Could not confirm the sale. Check the sales history before retrying.");
     }
   };
 
   if (productsLoading) return <Loading />;
+  if (productError) return <p role="alert">Could not load products. Refresh before starting a sale.</p>;
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden font-sans text-foreground">
+    <div className="grid min-w-0 gap-4 text-foreground lg:h-full lg:min-h-[42rem] lg:grid-cols-[minmax(0,1fr)_minmax(21rem,32%)]">
       {/* --- LEFT COLUMN: PRODUCT CATALOG --- */}
-      <div className="flex-1 flex flex-col h-full min-w-0 border-r border-border">
+      <div className="flex min-h-0 min-w-0 flex-col rounded-xl border bg-card">
         {/* Header / Search */}
-        <header className="border-b border-border px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 bg-background/50 backdrop-blur-sm z-10">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b p-4">
           <div>
             <h1 className="text-2xl font-bold text-primary font-cormorant">
               Sales Terminal
@@ -218,13 +198,13 @@ export default function POSPage() {
             </p>
           </div>
 
-          <div className="relative w-full max-w-md group">
+          <div className="relative min-w-0 flex-1 basis-52">
             <Search
               className="absolute top-1/2 -translate-y-1/2 left-3 text-muted-foreground group-focus-within:text-primary transition-colors"
               size={18}
             />
             <input
-              autoFocus
+              aria-label="Search products by name or SKU"
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
               placeholder="Search by name, SKU..."
@@ -232,7 +212,7 @@ export default function POSPage() {
             />
             {search && (
               <button
-                onClick={() => handleSearch("")}
+                aria-label="Clear product search" onClick={() => handleSearch("")}
                 className="absolute top-1/2 -translate-y-1/2 right-3 text-muted-foreground hover:text-foreground"
               >
                 <X size={16} />
@@ -242,7 +222,7 @@ export default function POSPage() {
         </header>
 
         {/* Product Grid */}
-        <main className="flex-1 overflow-y-auto p-6 bg-muted/10 scrollbar-hide">
+        <section aria-label="Products" className="max-h-[50dvh] flex-1 overflow-y-auto p-3 lg:max-h-none">
           {visibleProducts.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
               <Search size={64} className="mb-4 opacity-20" />
@@ -250,7 +230,7 @@ export default function POSPage() {
               <p className="text-sm">Try adjusting your search query</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 pb-10">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
               {visibleProducts.map((p) => (
                 <button
                   key={p.id}
@@ -259,10 +239,10 @@ export default function POSPage() {
                 >
                   <div className="relative w-full aspect-square bg-muted">
                     <Image
-                      src={p.images?.[0]?.url || "/placeholder.png"}
-                      alt={p.name}
+                      src={orderThumbnail(p) || "/placeholder.svg"} sizes="180px"
+                      alt=""
                       fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      className="object-contain"
                     />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
                   </div>
@@ -271,9 +251,9 @@ export default function POSPage() {
                     <h3 className="font-semibold text-card-foreground text-sm line-clamp-2 leading-tight mb-2 h-10">
                       {p.name}
                     </h3>
-                    <div className="mt-auto flex items-center justify-between">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-1 text-sm">
                       <span className="font-bold text-primary">
-                        AED {p.price}
+                        {formatCurrency(p.price)}
                       </span>
                       <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                         <Plus size={14} />
@@ -291,13 +271,13 @@ export default function POSPage() {
               <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
             </div>
           )}
-        </main>
+        </section>
       </div>
 
       {/* --- RIGHT COLUMN: CART --- */}
-      <aside className="w-[380px] xl:w-[420px] bg-card border-l border-border flex flex-col h-full shadow-xl z-20">
+      <aside className="flex min-h-0 min-w-0 flex-col rounded-xl border bg-card shadow-sm">
         {/* Cart Header */}
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
           <div className="flex items-center gap-2">
             <ShoppingBag className="text-primary" size={20} />
             <h2 className="font-bold text-lg text-card-foreground">
@@ -306,7 +286,7 @@ export default function POSPage() {
           </div>
           <div className="flex items-center gap-2">
             <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-1 rounded-md">
-              {cart.reduce((a, b) => a + b.qty, 0)} Items
+              {itemCount} {itemCount === 1 ? "item" : "items"}
             </span>
             {cart.length > 0 && (
               <button
@@ -321,7 +301,7 @@ export default function POSPage() {
         </div>
 
         {/* Cart Items List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-muted/5">
+        <div className="min-h-28 space-y-3 overflow-y-auto bg-muted/5 p-3 lg:flex-1">
           {cart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground space-y-4">
               <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center">
@@ -338,10 +318,10 @@ export default function POSPage() {
                 {/* Thumbnail */}
                 <div className="relative w-14 h-14 rounded-md overflow-hidden shrink-0 border border-border bg-muted">
                   <Image
-                    src={item.images?.[0]?.url || "/placeholder.png"}
-                    alt={item.name}
+                    src={orderThumbnail(item) || "/placeholder.svg"} sizes="56px"
+                    alt=""
                     fill
-                    className="object-cover"
+                    className="object-contain"
                   />
                 </div>
 
@@ -355,16 +335,17 @@ export default function POSPage() {
                       {item.name}
                     </p>
                     <button
-                      onClick={() => removeItem(item.id)}
+                      aria-label={`Remove ${item.name}`} onClick={() => removeItem(item.id)}
                       className="text-muted-foreground hover:text-destructive transition-colors"
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between mt-1">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1 bg-muted/50 rounded-lg border border-border p-0.5">
                       <button
+                        aria-label={`Decrease quantity of ${item.name}`}
                         onClick={() =>
                           item.qty > 1
                             ? updateQty(item.id, -1)
@@ -378,7 +359,7 @@ export default function POSPage() {
                         {item.qty}
                       </span>
                       <button
-                        onClick={() => updateQty(item.id, 1)}
+                        aria-label={`Increase quantity of ${item.name}`} onClick={() => updateQty(item.id, 1)}
                         className="p-1 hover:bg-background rounded-md text-foreground transition-colors"
                       >
                         <Plus size={12} />
@@ -395,42 +376,42 @@ export default function POSPage() {
         </div>
 
         {/* Footer: Totals & Payment */}
-        <div className="bg-card border-t border-border p-5 space-y-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        <div className="shrink-0 space-y-3 border-t p-3 sm:p-4">
           {/* Totals */}
           <div className="space-y-2 text-sm">
             <div className="flex justify-between text-muted-foreground">
               <span>Subtotal</span>
               <span className="text-foreground">
-                {formatCurrency(subTotal)}
+                {totals ? formatCurrency(subTotal) : "—"}
               </span>
             </div>
 
-            <div className="flex justify-between items-center text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-muted-foreground">
               <span className="flex items-center gap-2">
                 Discount
-                <div className="relative">
+                <span className="relative">
                   <input
                     type="number"
                     min="0"
-                    max="100"
+                    max="100" step="0.01" aria-label="Discount percentage"
                     value={discountPercent}
                     onChange={(e) => setDiscountPercent(Number(e.target.value))}
-                    className="w-12 text-center border border-input rounded bg-background text-xs py-0.5 focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-24 pr-4 text-center border border-input rounded bg-background text-xs py-0.5 focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                   <span className="absolute right-1 top-0.5 text-[10px]">
                     %
                   </span>
-                </div>
+                </span>
               </span>
               <span className="text-destructive font-medium">
-                - {formatCurrency(discountAmount)}
+                - {totals ? formatCurrency(discountAmount) : "—"}
               </span>
             </div>
 
             <div className="flex justify-between text-muted-foreground">
               <span>VAT (5%)</span>
               <span className="text-foreground">
-                {formatCurrency(taxAmount)}
+                {totals ? formatCurrency(taxAmount) : "—"}
               </span>
             </div>
 
@@ -439,7 +420,7 @@ export default function POSPage() {
                 Total
               </span>
               <span className="text-2xl font-extrabold text-primary">
-                {formatCurrency(grandTotal)}
+                {totals ? formatCurrency(grandTotal) : "—"}
               </span>
             </div>
           </div>
@@ -492,6 +473,7 @@ export default function POSPage() {
                 </span>
                 <input
                   type="number"
+                  min="0" step="0.01" aria-label="Cash received in AED"
                   value={paidAmount}
                   onChange={(e) => setPaidAmount(e.target.value)}
                   placeholder="0.00"
@@ -500,25 +482,24 @@ export default function POSPage() {
               </div>
 
               <div className="flex justify-between items-center mt-2 text-sm px-1">
-                <span className="text-muted-foreground">Change Due:</span>
+                <span className="text-muted-foreground">{changeDue < 0 ? "Balance due" : "Change due"}</span>
                 <span
                   className={`font-bold text-base tabular-nums ${changeDue < 0 ? "text-destructive" : "text-green-600"
                     }`}
                 >
-                  {formatCurrency(Math.max(0, changeDue))}
+                  {totals ? formatCurrency(Math.abs(changeDue)) : "—"}
                 </span>
               </div>
             </div>
           )}
 
+          {!totals && <p role="alert" className="text-sm text-destructive">Check cart prices and enter a discount from 0 to 100 with up to two decimal places.</p>}
+          {totals && paymentMethod === "cash" && paidAmount && !totals.canSubmit && changeDue >= 0 &&
+            <p role="alert" className="text-sm text-destructive">Enter valid cash received in AED.</p>}
           {/* Action Button */}
           <button
             onClick={handleCreateOrder}
-            disabled={
-              creatingSale ||
-              cart.length === 0 ||
-              (paymentMethod === "cash" && Number(paidAmount) < grandTotal)
-            }
+            disabled={creatingSale || !totals?.canSubmit}
             className="w-full bg-primary text-primary-foreground py-3.5 rounded-xl text-lg font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 hover:shadow-primary/30 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all active:scale-[0.98] flex items-center justify-center gap-2"
           >
             {creatingSale ? (

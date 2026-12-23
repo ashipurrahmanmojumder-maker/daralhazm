@@ -13,7 +13,6 @@ import {
   Settings,
   Menu,
   X,
-  Search,
   LogOut,
   User,
   ChevronDown,
@@ -28,6 +27,7 @@ import {
 
 import { Button } from "../../components/ui/button";
 
+import { orderReference } from "@/src/lib/admin-orders";
 import Loading from "@/src/components/layout/Loading";
 import { useLogout } from "@/src/hooks/useAuth";
 import NotificationDropdown from "@/src/components/dashboard/NotificationDropdown";
@@ -127,8 +127,35 @@ export default function AdminLayout({
   const pathname = usePathname();
   const logout = useLogout("/auth/login");
 
+  const orderId = pathname.match(/^\/dashboard\/orders\/([^/]+)$/)?.[1];
+  const menuButton = React.useRef<HTMLButtonElement>(null);
+  const closeButton = React.useRef<HTMLButtonElement>(null);
+  const restoreFocus = React.useRef(false);
+  React.useEffect(() => {
+    if (!sidebarOpen) {
+      if (restoreFocus.current) menuButton.current?.focus();
+      restoreFocus.current = false;
+      return;
+    }
+    closeButton.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        setSidebarOpen(false);
+        restoreFocus.current = true;
+      }
+    }
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const close = () => setSidebarOpen(false);
+    desktop.addEventListener("change", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      desktop.removeEventListener("change", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [sidebarOpen]);
+
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground font-sans">
       {/* Mobile Sidebar Backdrop */}
       <AnimatePresence>
         {sidebarOpen && (
@@ -143,17 +170,17 @@ export default function AdminLayout({
       </AnimatePresence>
 
       {/* Sidebar */}
-      <motion.aside
+      <motion.aside id="admin-menu"
         className={`
-          fixed top-0 left-0 z-50 h-full w-72 bg-card border-r border-border shadow-xl transform transition-transform duration-300 ease-in-out
-          lg:static lg:translate-x-0
-          ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
+          fixed top-0 left-0 z-50 h-full w-72 max-w-[94vw] shrink-0 bg-card border-r border-border shadow-xl transform transition-transform duration-300 ease-in-out
+          motion-reduce:transition-none lg:static lg:visible lg:w-60 xl:w-64 lg:translate-x-0
+          ${sidebarOpen ? "translate-x-0" : "invisible -translate-x-full"}
         `}
       >
         <div className="flex flex-col h-full">
           {/* Logo Area */}
-          <div className="flex items-center justify-between h-16 px-6 border-b border-border bg-card">
-            <Link href="/dashboard" className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 shrink-0 min-h-16 px-4 py-3 border-b border-border bg-card">
+            <Link href="/dashboard" onClick={() => setSidebarOpen(false)} className="min-w-0">
               <div className="flex flex-col">
                 {storeSettings?.logoUrl ? (
                   <img
@@ -162,8 +189,8 @@ export default function AdminLayout({
                     className="h-8 object-contain"
                   />
                 ) : (
-                  <span className="font-cormorant text-2xl font-bold text-primary">
-                    {storeSettings?.storeName || "Demo"}
+                  <span className="font-cormorant line-clamp-2 break-words text-xl leading-tight font-bold text-primary">
+                    {storeSettings?.storeName || "Store"}
                   </span>
                 )}
                 <span className="text-xs text-muted-foreground uppercase tracking-wider">
@@ -172,7 +199,8 @@ export default function AdminLayout({
               </div>
             </Link>
             <button
-              onClick={() => setSidebarOpen(false)}
+              ref={closeButton} aria-label="Close navigation"
+              onClick={() => { restoreFocus.current = true; setSidebarOpen(false); }}
               className="lg:hidden p-1 rounded-md hover:bg-muted text-muted-foreground"
             >
               <X className="w-5 h-5" />
@@ -180,15 +208,17 @@ export default function AdminLayout({
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto custom-scrollbar">
+          <nav aria-label="Admin" className="min-h-0 flex-1 px-3 py-3 space-y-1 overflow-y-auto custom-scrollbar">
             {navigation.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
               return (
                 <Link
                   key={item.name}
                   href={item.href}
+                  onClick={() => setSidebarOpen(false)}
+                  aria-current={isActive ? "page" : undefined}
                   className={`
-                    group flex items-center px-3 py-3 text-sm font-medium rounded-xl transition-all duration-200
+                    group flex items-center px-3 py-2 text-sm font-medium rounded-xl transition-all duration-200
                     ${isActive
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
@@ -206,7 +236,7 @@ export default function AdminLayout({
                     <div
                       className={`text-[10px] ${isActive
                         ? "text-primary-foreground/80"
-                        : "text-muted-foreground/70"
+                        : "text-muted-foreground"
                         }`}
                     >
                       {item.description}
@@ -218,13 +248,13 @@ export default function AdminLayout({
           </nav>
 
           {/* User Profile (Bottom Sidebar) */}
-          <div className="p-4 border-t border-border bg-card">
+          <div className="shrink-0 p-3 border-t border-border bg-card">
             <DropdownMenuPrimitive.Root
               open={userMenuOpen}
               onOpenChange={setUserMenuOpen}
             >
               <DropdownMenuPrimitive.Trigger asChild>
-                <button className="w-full flex items-center p-2 rounded-xl hover:bg-muted transition-colors outline-none">
+                <button className="w-full flex items-center p-2 rounded-xl hover:bg-muted transition-colors focus-visible:ring-2">
                   <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center border border-border">
                     <User className="w-4 h-4 text-primary" />
                   </div>
@@ -266,67 +296,49 @@ export default function AdminLayout({
       </motion.aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div inert={sidebarOpen} className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-6 bg-background/80 backdrop-blur-md border-b border-border">
+        <header className="sticky top-0 z-30 flex items-center justify-between shrink-0 h-14 px-3 sm:px-5 bg-background/80 backdrop-blur-md border-b border-border">
           <div className="flex items-center gap-4">
             <button
+              ref={menuButton} aria-label="Open navigation" aria-controls="admin-menu" aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-md hover:bg-muted text-foreground transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
 
-            {/* Breadcrumb (Desktop) */}
-            <nav className="hidden md:flex items-center text-sm font-medium">
-              <span className="text-muted-foreground">Dashboard</span>
-              {pathname !== "/dashboard" && (
-                <>
-                  <span className="mx-2 text-muted-foreground">/</span>
-                  <span className="text-primary capitalize">
-                    {pathname.split("/").pop()?.replace("-", " ")}
-                  </span>
-                </>
-              )}
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm font-medium">
+              <Link className={orderId ? "hidden sm:inline" : ""} href="/dashboard">Dashboard</Link>
+              {orderId ? <>
+                <span className="hidden sm:inline">/</span><Link href="/dashboard/orders">Orders</Link>
+                <span>/</span><span>{orderReference(orderId)}</span>
+              </> : pathname !== "/dashboard" && <>
+                <span>/</span><span className="max-w-24 truncate capitalize sm:max-w-xs">{pathname.split("/").pop()?.replaceAll("-", " ")}</span>
+              </>}
             </nav>
           </div>
 
           <div className="flex items-center gap-4">
-            {/* Search */}
-            <div className="relative hidden md:block">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search..."
-                className="h-9 w-64 pl-9 pr-4 rounded-lg border border-border bg-muted/50 text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
-              />
-            </div>
-
             {/* Notifications Dropdown */}
             <NotificationDropdown />
 
             {/* Quick Actions (Desktop) */}
             <div className="hidden lg:flex items-center gap-2">
-              <Link href="/dashboard/products/add">
-                <Button variant="outline" size="sm" className="hidden xl:flex">
-                  <Package className="w-4 h-4 mr-2" /> Add Product
-                </Button>
-              </Link>
-              <Link href="/dashboard/orders">
-                <Button variant="luxury" size="sm">
-                  <ShoppingCart className="w-4 h-4 mr-2" /> New Order
-                </Button>
-              </Link>
+              <Button asChild variant="outline" size="sm" className="hidden xl:flex">
+                <Link href="/dashboard/products/add"><Package className="w-4 h-4 mr-2" /> Add product</Link>
+              </Button>
+              <Button asChild variant="luxury" size="sm">
+                <Link href="/dashboard/orders"><ShoppingCart className="w-4 h-4 mr-2" /> View orders</Link>
+              </Button>
             </div>
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-6 bg-muted/10">
+        <main className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 xl:p-6 bg-muted/10">
           <Suspense fallback={<Loading />}>
-            {/* <div className="max-w-7xl mx-auto"> */}
             {children}
-            {/* </div> */}
           </Suspense>
         </main>
       </div>

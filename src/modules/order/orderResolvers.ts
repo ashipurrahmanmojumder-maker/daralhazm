@@ -1,11 +1,15 @@
 import { previewCodEnabled } from "@/src/lib/preview-cod";
+import { productImageOrder } from "@/src/lib/product-gallery-db";
+import { confirmedOrder } from "@/src/lib/marketing/reporting";
 import { prisma } from "@/src/lib/db";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { GraphQLError } from "graphql";
 import { minimumStripeAedMinor, toAedMinorUnits } from "@/src/lib/checkout-money";
 // Force TS Re-eval
-import { isAdmin } from "@/src/lib/isAdmin";
+import type { Prisma } from "@prisma/client";
+import { orderPageSize, orderSearchTerms } from "@/src/lib/admin-orders";
+import { isAdmin, validateAdmin } from "@/src/lib/isAdmin";
 import { sendPushToAll } from "@/src/lib/notify";
 import { invalidateProducts } from "@/src/lib/catalog-cache";
 import { sendOrderConfirmationEmail } from "@/src/lib/email";
@@ -123,6 +127,35 @@ interface UpdateOrderStatusArgs {
 }
 export const OrderResolvers = {
   Query: {
+    adminOrderPage: async (
+      _: unknown,
+      args: { page: number; search: string; status?: OrderStatus | null },
+      context: { userId: string | null }
+    ) => {
+      await validateAdmin(context.userId);
+      if (!Number.isInteger(args.page) || args.page < 1 || args.page > 1_000_000) {
+        throw new GraphQLError("Invalid page");
+      }
+      const where: Prisma.OrderWhereInput = {
+        ...(args.status && { status: args.status }),
+        AND: orderSearchTerms(args.search).map(word => {
+          const match = { contains: word, mode: "insensitive" as const };
+          return { OR: [{ id: match }, { firstName: match }, { lastName: match }] };
+        }),
+      };
+      const [total, rows] = await prisma.$transaction([
+        prisma.order.count({ where }),
+        prisma.order.findMany({
+          where, skip: (args.page - 1) * orderPageSize, take: orderPageSize,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: {
+            id: true, firstName: true, lastName: true, status: true, paymentMethod: true,
+            paymentStatus: true, totalAmount: true, createdAt: true, deliveryDate: true,
+          },
+        }),
+      ]);
+      return { total, rows };
+    },
     allOrders: async (_: any, __: any, context: { userId: string }) => {
       try {
         const { userId } = context;
@@ -164,6 +197,7 @@ export const OrderResolvers = {
           prisma.order.count({ where: { status: "DELIVERED" } }),
           prisma.order.count({ where: { status: "CANCELLED" } }),
           prisma.order.aggregate({
+            where: confirmedOrder,
             _sum: { totalAmount: true },
           }),
         ]);
@@ -197,7 +231,7 @@ export const OrderResolvers = {
             user: { select: { isGuest: true } },
             items: {
               include: {
-                product: true,
+                product: admin ? { include: { images: { orderBy: productImageOrder, select: { url: true } } } } : true,
               },
             },
           },

@@ -28,8 +28,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import * as Select from "@radix-ui/react-select";
 import CodLifecycle from "@/src/components/admin/CodLifecycle";
 import { toast } from "sonner";
-import { formatTimestamp, handleDownload } from "@/src/lib/utils";
-import { GET_ORDER_BY_ID } from "@/src/modules/order/operations";
+import Image from "next/image";
+import cloudinaryLoader from "@/src/lib/imageLoader";
+import { customerName, orderDate, orderReference, orderThumbnail } from "@/src/lib/admin-orders";
+import { formatInvoiceCurrency, invoiceAmounts } from "@/src/lib/order-presentation";
+import { handleDownload } from "@/src/lib/utils";
+import { GET_ADMIN_ORDER_BY_ID } from "@/src/modules/order/operations";
 import Button from "@/src/components/ui/button";
 import { csrfFetch } from "@/src/lib/csrf-fetch";
 import { toAedMinorUnits } from "@/src/lib/checkout-money";
@@ -53,6 +57,8 @@ interface OrderItem {
   color?: string;
   product: {
     name: string;
+    featuredImage: number;
+    images: { url: string }[];
   };
 }
 
@@ -100,10 +106,8 @@ type LifecycleRecord = {
 // Status Badge with Semantic Colors
 const StatusBadge = ({
   status,
-  type = "order",
 }: {
   status: string;
-  type?: "order" | "payment";
 }) => {
   const s = status.toLowerCase();
 
@@ -111,13 +115,13 @@ const StatusBadge = ({
   let Icon = AlertCircle;
 
   if (s === "delivered" || s === "completed" || s === "paid") {
-    styles = "bg-green-500/10 text-green-600 border-green-500/20"; // Semantic Success
+    styles = "bg-green-500/10 text-green-800 dark:text-green-300 border-green-500/20"; // Semantic Success
     Icon = CheckCircle;
   } else if (s === "pending") {
-    styles = "bg-orange-500/10 text-orange-600 border-orange-500/20"; // Semantic Warning
+    styles = "bg-orange-500/10 text-orange-800 dark:text-orange-300 border-orange-500/20"; // Semantic Warning
     Icon = Clock;
   } else if (s === "processing" || s === "shipped") {
-    styles = "bg-blue-500/10 text-blue-600 border-blue-500/20"; // Semantic Info
+    styles = "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/20"; // Semantic Info
     Icon = Truck;
   } else if (s === "cancelled" || s === "failed" || s === "refunded") {
     styles = "bg-destructive/10 text-destructive border-destructive/20"; // Semantic Error
@@ -134,12 +138,30 @@ const StatusBadge = ({
   );
 };
 
+function ItemPhoto({ product }: { product: OrderItem["product"] }) {
+  const url = orderThumbnail(product);
+  const [failed, setFailed] = useState<string>();
+  return (
+    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+      {url && failed !== url
+        ? <Image loader={cloudinaryLoader} src={url} width={64} height={64} alt=""
+            className="h-full w-full object-contain" onError={() => setFailed(url)} />
+        : <Package className="h-7 w-7 text-muted-foreground" aria-label="No photo available" />}
+    </div>
+  );
+}
+
 // Copy Button Component
 const CopyButton = ({ text, label }: { text: string; label: string }) => (
   <button
-    onClick={() => {
-      navigator.clipboard.writeText(text);
-      toast.success(`${label} copied to clipboard`);
+    aria-label={`Copy ${label}`}
+    onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.success(`${label} copied to clipboard`);
+      } catch {
+        toast.error("Clipboard unavailable. Select the text to copy it.");
+      }
     }}
     className="p-1.5 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
     title={`Copy ${label}`}
@@ -178,7 +200,7 @@ export default function OrderDetails() {
   const [refundResult, setRefundResult] = useState("");
   const [lifecycle, setLifecycle] = useState<LifecycleRecord | null>(null);
 
-  const { data, loading, error, refetch } = useQuery(GET_ORDER_BY_ID, {
+  const { data, loading, error, refetch } = useQuery(GET_ADMIN_ORDER_BY_ID, {
     variables: { id: params.id },
     fetchPolicy: "no-cache",
     notifyOnNetworkStatusChange: true,
@@ -193,7 +215,7 @@ export default function OrderDetails() {
         setNewStatus("");
         refetch();
       },
-      onError: (err) => toast.error(err.message),
+      onError: () => toast.error("Order status could not be updated. Refresh the order and try again."),
     }
   );
 
@@ -260,8 +282,8 @@ export default function OrderDetails() {
       await updateOrderStatus({
         variables: { id: order?.id, status: newStatus },
       });
-    } catch (error) {
-      console.error(error);
+    } catch {
+      // The mutation error handler reports the failure.
     }
   };
 
@@ -288,28 +310,29 @@ export default function OrderDetails() {
     );
   }
 
+  const amounts = invoiceAmounts(order);
   return (
-    <div className="min-h-screen bg-background pb-12">
+    <div className="mx-auto max-w-screen-2xl space-y-4 pb-4 [overflow-wrap:anywhere]">
       {/* Header Section */}
-      <div className="border-b border-border bg-card">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-1">
-              <div className="flex items-center gap-3">
+      <div className="rounded-xl border border-border bg-card">
+        <div className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl sm:text-3xl font-cormorant font-bold text-foreground">
-                  Order #{order.id.slice(-6).toUpperCase()}
+                  Order {orderReference(order.id)}
                 </h1>
-                <StatusBadge status={order.status} />
+                <span className="sr-only">Order status</span><StatusBadge status={order.status} />
                 {order.hasGiftCard && (
                   <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border bg-purple-500/10 text-purple-600 border-purple-500/20">
                     Gift Card Included
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="w-4 h-4" />
                 <span>
-                  Placed on {formatTimestamp(Number(order.createdAt))}
+                  Placed on {orderDate(order.createdAt)}
                 </span>
                 <span className="text-border">|</span>
                 <span className="font-mono text-xs">{order.id}</span>
@@ -330,7 +353,7 @@ export default function OrderDetails() {
               </Button>
 
               {/* Update Status Dialog */}
-              <CodLifecycle key={order.id} order={order} refresh={() => refetch()}>
+              <CodLifecycle key={[order.id, order.status, order.paymentStatus].join("-")} order={order} refresh={() => refetch()}>
               {nextStatuses.length > 0 && <Dialog.Root open={isEditing} onOpenChange={setIsEditing}>
                 <Dialog.Trigger asChild>
                   <Button variant="luxury" size="sm">
@@ -407,10 +430,10 @@ export default function OrderDetails() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="min-w-0">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(17rem,1fr)]">
           {/* Left Column (Items) */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="min-w-0 space-y-4">
             {/* Order Items */}
             <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
               <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted/30">
@@ -426,14 +449,10 @@ export default function OrderDetails() {
                 {order.items.map((item) => (
                   <div
                     key={item.id}
-                    className="p-6 flex flex-col sm:flex-row gap-4"
+                    className="flex flex-wrap items-start gap-3 p-4"
                   >
-                    {/* Placeholder for Product Image if you had one */}
-                    <div className="w-16 h-16 bg-muted rounded-md flex items-center justify-center shrink-0">
-                      <Package className="w-8 h-8 text-muted-foreground/50" />
-                    </div>
-
-                    <div className="flex-1">
+                    <ItemPhoto product={item.product} />
+                    <div className="min-w-0 flex-1">
 
                       <h4 className="font-medium text-foreground text-lg">
                         {item.product.name}
@@ -458,15 +477,15 @@ export default function OrderDetails() {
                         </div>
                       )}
                     </div>
-                    <div className="text-right">
+                    <div className="w-full text-right sm:w-auto">
                       <p className="font-medium text-foreground">
-                        AED {item.price.toFixed(2)}
+                        {formatInvoiceCurrency(item.price)}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         Qty: {item.quantity}
                       </p>
                       <p className="text-sm font-semibold text-primary mt-1">
-                        Total: AED {(item.quantity * item.price).toFixed(2)}
+                        Total: {formatInvoiceCurrency(item.quantity * item.price)}
                       </p>
                     </div>
                   </div>
@@ -474,36 +493,44 @@ export default function OrderDetails() {
               </div>
 
               {/* Financial Summary */}
-              <div className="bg-muted/30 p-6 border-t border-border">
-                <div className="space-y-3 max-w-xs ml-auto text-sm">
+              <div className="bg-muted/30 p-4 border-t border-border">
+                <div className="space-y-2 max-w-sm ml-auto text-sm tabular-nums">
+                  {amounts.roundingAdjustment != null && (
+                    <div className="flex justify-between gap-3">
+                      <span>Rounding</span><span>{formatInvoiceCurrency(amounts.roundingAdjustment)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3">
+                    <span>Subtotal</span><span>{formatInvoiceCurrency(amounts.subtotal)}</span>
+                  </div>
                   {order.deliveryCost > 0 && (
                     <div className="flex justify-between text-muted-foreground">
                       <span>Delivery Fee</span>
-                      <span>AED {order.deliveryCost.toFixed(2)}</span>
+                      <span>{formatInvoiceCurrency(order.deliveryCost)}</span>
                     </div>
                   )}
                   {order.codFee > 0 && (
                     <div className="flex justify-between text-muted-foreground">
                       <span>COD Fee</span>
-                      <span>AED {order.codFee.toFixed(2)}</span>
+                      <span>{formatInvoiceCurrency(order.codFee)}</span>
                     </div>
                   )}
                   {order.vatAmount > 0 && (
                     <div className="flex justify-between text-muted-foreground">
                       <span>VAT</span>
-                      <span>AED {order.vatAmount.toFixed(2)}</span>
+                      <span>{formatInvoiceCurrency(order.vatAmount)}</span>
                     </div>
                   )}
                   {order.discount > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-green-800 dark:text-green-300">
                       <span>Discount</span>
-                      <span>- AED {order.discount.toFixed(2)}</span>
+                      <span>- {formatInvoiceCurrency(order.discount)}</span>
                     </div>
                   )}
                   {order.giftCardFee > 0 && (
                     <div className="flex justify-between text-muted-foreground">
                       <span>Gift Card Fee</span>
-                      <span>AED {order.giftCardFee.toFixed(2)}</span>
+                      <span>{formatInvoiceCurrency(order.giftCardFee)}</span>
                     </div>
                   )}
                   <div className="border-t border-border pt-3 mt-3 flex justify-between items-center">
@@ -511,109 +538,7 @@ export default function OrderDetails() {
                       Total
                     </span>
                     <span className="text-xl font-bold text-primary">
-                      AED {order.totalAmount.toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Special Instructions */}
-            {order.specialInstructions && (
-              <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-                <h3 className="font-semibold text-foreground flex items-center gap-2 mb-3">
-                  <FileText className="w-4 h-4" />
-                  Special Instructions
-                </h3>
-                <p className="text-muted-foreground italic bg-muted/50 p-4 rounded-lg border border-border/50">
-                  "{order.specialInstructions}"
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column (Sidebar) */}
-          <div className="space-y-6">
-            {/* Customer Details */}
-            <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-              <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
-                <User className="w-4 h-4" />
-                Customer
-              </h3>
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                    <span className="font-bold text-xs">
-                      {order.firstName[0]}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="font-medium text-foreground">
-                      {order.firstName} {order.lastName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Customer since{" "}
-                      {new Date(Number(order.createdAt)).getFullYear()}
-                    </p>
-                  </div>
-                </div>
-                <div className="border-t border-border pt-4 space-y-3">
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground group">
-                    <Mail className="w-4 h-4" />
-                    <span className="truncate">{order.email}</span>
-                    <CopyButton text={order.email} label="Email" />
-                  </div>
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground group">
-                    <Phone className="w-4 h-4" />
-                    <span>{order.phone}</span>
-                    <CopyButton text={order.phone} label="Phone" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Delivery Details */}
-            <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-              <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
-                <MapPin className="w-4 h-4" />
-                Delivery Address
-              </h3>
-              <div className="space-y-4 text-sm text-muted-foreground">
-                <div className="bg-muted/30 p-3 rounded-lg border border-border/50 relative group">
-                  <p className="text-foreground font-medium mb-1">
-                    {order.address}
-                  </p>
-                  <p>
-                    {order.city}, {order.emirate}
-                  </p>
-                  {order.postalCode && <p>{order.postalCode}</p>}
-                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <CopyButton
-                      text={`${order.address}, ${order.city}`}
-                      label="Address"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span>Type</span>
-                    <span className="font-medium text-foreground">
-                      {order.deliveryType}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span>Date</span>
-                    <span className="font-medium text-foreground">
-                      {order.deliveryDate
-                        ? formatTimestamp(Number(order.deliveryDate))
-                        : "N/A"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span>Time Slot</span>
-                    <span className="font-medium text-foreground">
-                      {order.deliveryTime || "Anytime"}
+                      {formatInvoiceCurrency(order.totalAmount)}
                     </span>
                   </div>
                 </div>
@@ -621,15 +546,15 @@ export default function OrderDetails() {
             </div>
 
             {/* Payment Details */}
-            <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+            <div className="bg-card border border-border rounded-xl p-4 shadow-sm">
               <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
                 <CreditCard className="w-4 h-4" />
                 Payment
               </h3>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Status</span>
-                  <StatusBadge status={order.paymentStatus} type="payment" />
+                  <span className="text-sm text-muted-foreground">Payment status</span>
+                  <StatusBadge status={order.paymentStatus || "Unknown"} />
                 </div>
 
                 {process.env.NODE_ENV === "development" && order.paymentMethod === "STRIPE" && (
@@ -717,9 +642,111 @@ export default function OrderDetails() {
                 </div>
               </div>
             </div>
+
+            {/* Special Instructions */}
+            {order.specialInstructions && (
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm">
+                <h3 className="font-semibold text-foreground flex items-center gap-2 mb-3">
+                  <FileText className="w-4 h-4" />
+                  Special Instructions
+                </h3>
+                <p className="text-muted-foreground italic bg-muted/50 p-4 rounded-lg border border-border/50">
+                  "{order.specialInstructions}"
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Right Column (Sidebar) */}
+          <div className="min-w-0 space-y-4">
+            {/* Customer Details */}
+            <div className="bg-card border border-border rounded-xl p-4 shadow-sm">
+              <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
+                <User className="w-4 h-4" />
+                Customer
+              </h3>
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                    <span className="font-bold text-xs">
+                      {customerName(order)[0] || "G"}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">
+                      <bdi>{customerName(order) || "Guest customer"}</bdi>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Contact on this order
+                    </p>
+                  </div>
+                </div>
+                <div className="border-t border-border pt-4 space-y-3">
+                  <div className="flex items-center gap-3 text-sm text-muted-foreground group">
+                    <Mail className="w-4 h-4" />
+                    <span className="min-w-0">{order.email}</span>
+                    <CopyButton text={order.email} label="Email" />
+                  </div>
+                  <div className="flex items-center gap-3 text-sm text-muted-foreground group">
+                    <Phone className="w-4 h-4" />
+                    <span>{order.phone}</span>
+                    <CopyButton text={order.phone} label="Phone" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Delivery Details */}
+            <div className="bg-card border border-border rounded-xl p-4 shadow-sm">
+              <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
+                <MapPin className="w-4 h-4" />
+                Delivery Address
+              </h3>
+              <div className="space-y-4 text-sm text-muted-foreground">
+                <div className="bg-muted/30 p-3 rounded-lg border border-border/50 relative group">
+                  <p className="text-foreground font-medium mb-1">
+                    {order.address}
+                  </p>
+                  <p>
+                    {order.city}, {order.emirate}
+                  </p>
+                  {order.postalCode && <p>{order.postalCode}</p>}
+                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <CopyButton
+                      text={`${order.address}, ${order.city}`}
+                      label="Address"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span>Type</span>
+                    <span className="font-medium text-foreground">
+                      {order.deliveryType}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span>Date</span>
+                    <span className="font-medium text-foreground">
+                      {order.deliveryDate
+                        ? orderDate(order.deliveryDate)
+                        : "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span>Time Slot</span>
+                    <span className="font-medium text-foreground">
+                      {order.deliveryTime || "Anytime"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Gift Card Details */}
             {order.hasGiftCard && (
-              <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm">
                 <h3 className="font-semibold text-foreground flex items-center gap-2 mb-4">
                   <Gift className="w-4 h-4 text-purple-600" />
                   Gift Card Details

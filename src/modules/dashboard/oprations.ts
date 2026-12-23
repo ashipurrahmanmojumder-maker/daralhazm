@@ -7,32 +7,28 @@ export const DASHBOARD_METRICS = gql`
       averagePaidOrderValue
       confirmedRefundAmount
       revenueGrowth
+      paidOrders
+      paidCouponOrders
       totalOrders
       ordersGrowth
       activeProducts
-      productsGrowth
       totalCustomers
-      customersGrowth
       pendingOrders
       lowStockItems
       newReviews
       completedToday
       recentOrders {
         id
-        orderNumber
         total
         status
         createdAt
         customer {
-          id
           name
         }
         items {
           quantity
           product {
-            id
             name
-            price
           }
         }
       }
@@ -41,7 +37,6 @@ export const DASHBOARD_METRICS = gql`
         name
         sales
         revenue
-        growthPercent
       }
     }
   }
