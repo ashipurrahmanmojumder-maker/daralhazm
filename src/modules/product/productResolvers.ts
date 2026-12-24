@@ -5,7 +5,11 @@ import { isAdmin, validateAdmin } from "@/src/lib/isAdmin";
 import { catalogKeys, invalidateProducts, readCatalog } from "@/src/lib/catalog-cache";
 import { productGalleryError } from "@/src/lib/product-media";
 import { productImageOrder, saveProductGallery, type GalleryInput } from "@/src/lib/product-gallery-db";
+import { productNumberErrors, validStock } from "@/src/lib/product-inventory";
+
 interface CreateProductInput {
+  createdAt?: string;
+  updatedAt?: string;
   id?: string | null;
   name: string;
   slug: string;
@@ -48,6 +52,34 @@ interface CreateProductInput {
 }
 interface CreateProductArgs {
   data: CreateProductInput;
+}
+
+type ProductEditVersion = { id: string; updatedAt: string; quantity: number };
+
+function invalidInput(message: string) {
+  return new GraphQLError(message, { extensions: { code: "BAD_USER_INPUT" } });
+}
+
+function validateProductNumbers(fields: Partial<CreateProductInput>) {
+  const error = Object.values(productNumberErrors(fields))[0];
+  if (error) throw invalidInput(error);
+  if ((fields.price === undefined) !== (fields.compareAtPrice === undefined)) {
+    throw invalidInput("Submit the regular and comparison prices together.");
+  }
+}
+
+function editCondition(data: Partial<CreateProductInput>, expected?: ProductEditVersion) {
+  const stockOrPriceChange = data.quantity !== undefined || data.lowStockThreshold !== undefined ||
+    data.trackQuantity !== undefined || data.status !== undefined || data.price !== undefined;
+  if (!stockOrPriceChange) return expected ? { id: expected.id } : {};
+  if (!expected?.id || !expected.updatedAt || !validStock(expected.quantity)) {
+    throw invalidInput("Reload the product before editing stock, status or pricing.");
+  }
+  // GraphQL String serializes a Prisma Date as milliseconds. ISO is also
+  // accepted for clients that round-trip a date through a JSON cache.
+  const updatedAt = new Date(/^\d+$/.test(expected.updatedAt) ? Number(expected.updatedAt) : expected.updatedAt);
+  if (!Number.isFinite(updatedAt.getTime())) throw invalidInput("Reload the product before saving.");
+  return { id: expected.id, updatedAt, quantity: expected.quantity };
 }
 
 export const ProductResolvers = {
@@ -134,7 +166,8 @@ export const ProductResolvers = {
           if (error) throw new Error(error);
         }
 
-        const { id, images, ...fields } = productData;
+        validateProductNumbers(productData);
+        const { id, images, createdAt: _created, updatedAt: _updated, ...fields } = productData;
         if (id !== undefined && (typeof id !== "string" || !id.trim() || id !== id.trim())) {
           throw new GraphQLError("Product ID must be a non-empty string without surrounding whitespace.", {
             extensions: { code: "BAD_USER_INPUT" },
@@ -204,7 +237,7 @@ export const ProductResolvers = {
 
     updateProduct: async (
       _: any,
-      { slug, data }: { slug: string; data: CreateProductInput },
+      { slug, data, expected }: { slug: string; data: Partial<CreateProductInput>; expected?: ProductEditVersion },
       context: { userId: string }
     ) => {
       try {
@@ -214,7 +247,9 @@ export const ProductResolvers = {
         const userRole = await isAdmin(userId);
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
-        const { id: _id, images, featuredImage, variantOptions, ...rest } = data;
+        const { id: _id, createdAt: _created, updatedAt: _updated, images, featuredImage, variantOptions, ...rest } = data;
+        validateProductNumbers(data);
+        const condition = editCondition(data, expected);
         if (images) {
           const error = productGalleryError(images, featuredImage);
           if (error) throw new Error(error);
@@ -222,7 +257,7 @@ export const ProductResolvers = {
 
         const updated = await prisma.$transaction(async tx => {
           const current = await tx.product.update({
-            where: { slug },
+            where: { slug, ...condition },
             data: {
               ...rest,
 
@@ -274,10 +309,10 @@ export const ProductResolvers = {
         if (error.code === "P2011") {
           throw new GraphQLError("Complete all required product fields.", { extensions: { code: "BAD_USER_INPUT" } });
         }
-        console.error("❌ Update Product Error:", error);
-
-        if (error.code === 'P2025') {
-          throw new Error("Product not found");
+        if (error.code === "P2025" || error.code === "P2034") {
+          throw new GraphQLError("Product changed or is unavailable. Reload and check the current stock before saving.", {
+            extensions: { code: "CONFLICT" },
+          });
         }
 
         if (error.code === 'P2002') {
@@ -301,12 +336,15 @@ export const ProductResolvers = {
         if (userRole.role !== "ADMIN") throw new Error("Not authorized");
 
         const deleted = await prisma.$transaction(tx => tx.product.delete({
-          where: { slug, OrderItem: { none: {} } },
+          where: { slug, OrderItem: { none: {} }, SalesItem: { none: {} } },
         }), { isolationLevel: "Serializable" });
         await invalidateProducts();
 
         return deleted;
       } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+          throw invalidInput("Product is missing or has sales history. Archive products with prior sales instead.");
+        }
         throw new Error("Failed to delete product");
       }
     },

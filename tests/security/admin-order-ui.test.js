@@ -95,3 +95,27 @@ test.each([
   expect(html).not.toMatch(/attacker\.invalid|other\.jpg|_next\/image/);
   expect(mutate).not.toHaveBeenCalled();
 });
+
+test("the product list strikes through only genuine discounts and uses configured stock thresholds", () => {
+  const products = [100, 0, 120].map((compareAtPrice, index) => ({
+    id: String(index), name: "Sample " + index, price: 100, compareAtPrice, status: "active",
+    trackQuantity: true, lowStockThreshold: index === 2 ? 12 : 1, quantity: 11, images: [],
+  }));
+  useMutation.mockReturnValue([jest.fn(), {}]);
+  useQuery.mockReturnValue({data: {products}});
+  const html = render(Products);
+  expect(html.match(/line-through/g)).toHaveLength(1);
+  expect(html).toContain("AED 120");
+  expect(html.match(/11 units · Low stock/g)).toHaveLength(1);
+});
+
+test("Sales disables sold-out items and excludes archived and draft products", () => {
+  const products = ["active", "archived", "draft"].map((status, i) => ({
+    id: String(i), name: "Oud " + status, status, quantity: i, price: 100, images: [],
+  }));
+  useMutation.mockReturnValue([jest.fn(), {}]);
+  useQuery.mockReturnValue({data: {products}});
+  const html = render(Sales);
+  expect(html).toMatch(/<button disabled=""[^>]*>.*?Oud active.*?Out of stock/);
+  expect(html).not.toMatch(/Oud (archived|draft)/);
+});

@@ -26,7 +26,7 @@ import { CREATE_SALE } from "@/src/modules/sales/oprations";
 
 const SALE_PRODUCTS = gql`
   query SaleProducts {
-    products { id name price sku featuredImage images { url } }
+    products: adminProducts { id name price sku status quantity featuredImage images { url } }
   }
 `;
 
@@ -35,6 +35,8 @@ type Product = {
   id: string;
   name: string;
   price: number;
+  status: "active" | "draft" | "archived";
+  quantity: number;
   featuredImage: number;
   sku?: string;
   images?: { url: string }[];
@@ -70,7 +72,15 @@ export default function POSPage() {
 
   const [createSale, { loading: creatingSale }] = useMutation(CREATE_SALE);
 
-  const products: Product[] = useMemo(() => data?.products || [], [data?.products]);
+  const products: Product[] = useMemo(() => (data?.products ?? []).filter(
+    (product: Product) => product.status === "active"
+  ), [data?.products]);
+  const catalog = useMemo(() => new Map(products.map(product => [product.id, product])), [products]);
+  const available = (item: CartItem) => {
+    const current = catalog.get(item.id);
+    return current && current.price === item.price ? current.quantity : 0;
+  };
+  const needsReview = cart.some(item => item.qty > available(item));
 
   const filtered = useMemo(() => {
     const lower = search.trim().toLowerCase();
@@ -101,6 +111,7 @@ export default function POSPage() {
   const addToCart = (p: Product) => {
     setCart((prev) => {
       const exist = prev.find((i) => i.id === p.id);
+      if (creatingSale || !(p.quantity > 0) || (exist && exist.qty >= available(exist))) return prev;
       if (exist) {
         return prev.map((i) => (i.id === p.id ? { ...i, qty: i.qty + 1 } : i));
       }
@@ -111,7 +122,7 @@ export default function POSPage() {
   const updateQty = (id: string, delta: number) => {
     setCart((prev) =>
       prev.map((item) => {
-        if (item.id === id) {
+        if (item.id === id && (delta < 0 || item.qty < available(item))) {
           return { ...item, qty: Math.max(1, item.qty + delta) };
         }
         return item;
@@ -141,7 +152,7 @@ export default function POSPage() {
   const itemCount = cart.reduce((sum, item) => sum + item.qty, 0);
 
   const handleCreateOrder = async () => {
-    if (!totals?.canSubmit || creatingSale) return;
+    if (!totals?.canSubmit || creatingSale || needsReview) return;
 
     try {
       const { data: saleData } = await createSale({
@@ -174,8 +185,15 @@ export default function POSPage() {
         setIsGift(false);
         void refetch().catch(() => toast.error("Refresh the catalog before the next sale."));
       }
-    } catch {
-      toast.error("Could not confirm the sale. Check the sales history before retrying.");
+    } catch (error) {
+      const rejected = error && typeof error === "object" && "graphQLErrors" in error &&
+        Array.isArray(error.graphQLErrors) && error.graphQLErrors.some(e => e.extensions?.code === "BAD_USER_INPUT");
+      if (rejected) {
+        toast.error("Sale rejected. Check quantities, prices and payment before submitting again.");
+      } else {
+        toast.error("Could not confirm the sale. Check the sales history before retrying.");
+      }
+      void refetch().catch(() => toast.error("Refresh the catalog before the next sale."));
     }
   };
 
@@ -230,32 +248,43 @@ export default function POSPage() {
             </div>
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
-              {visibleProducts.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => addToCart(p)}
-                  className="group relative flex flex-col bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 hover:shadow-lg transition-all duration-200 text-left"
-                >
-                  <div className="relative w-full aspect-square bg-muted">
-                    <AdminProductImage product={p} size={180} />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                  </div>
+              {visibleProducts.map((p) => {
+                const line = cart.find(item => item.id === p.id);
+                const remaining = line ? available(line) - line.qty : p.quantity;
+                const canAdd = remaining > 0;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => addToCart(p)}
+                    disabled={creatingSale || !canAdd}
+                    className="group disabled:cursor-not-allowed disabled:opacity-70 relative flex flex-col bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 hover:shadow-lg transition-all duration-200 text-left"
+                  >
+                    <div className="relative w-full aspect-square bg-muted">
+                      <AdminProductImage product={p} size={180} />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                    </div>
 
-                  <div className="p-3 flex flex-col flex-1 w-full">
-                    <h3 className="font-semibold text-card-foreground text-sm line-clamp-2 leading-tight mb-2 h-10">
-                      {p.name}
-                    </h3>
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-1 text-sm">
-                      <span className="font-bold text-primary">
-                        {formatCurrency(p.price)}
-                      </span>
-                      <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                        <Plus size={14} />
+                    <div className="p-3 flex flex-col flex-1 w-full">
+                      <h3 className="font-semibold text-card-foreground text-sm line-clamp-2 leading-tight mb-2 h-10">
+                        {p.name}
+                      </h3>
+                      <p className={canAdd ? "mb-2 text-xs text-muted-foreground" : "mb-2 text-xs font-semibold text-destructive"}>
+                        {p.quantity <= 0 ? "Out of stock" : canAdd ? remaining + " available" : "Stock limit reached"}
+                      </p>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-1 text-sm">
+                        <span className="font-bold text-primary">
+                          {formatCurrency(p.price)}
+                        </span>
+                        {canAdd && (
+                          <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                            <Plus size={14} />
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -284,7 +313,7 @@ export default function POSPage() {
             </span>
             {cart.length > 0 && (
               <button
-                onClick={clearCart}
+                onClick={clearCart} disabled={creatingSale}
                 className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
                 title="Clear Cart"
               >
@@ -324,6 +353,7 @@ export default function POSPage() {
                       {item.name}
                     </p>
                     <button
+                      disabled={creatingSale}
                       aria-label={`Remove ${item.name}`} onClick={() => removeItem(item.id)}
                       className="text-muted-foreground hover:text-destructive transition-colors"
                     >
@@ -331,16 +361,23 @@ export default function POSPage() {
                     </button>
                   </div>
 
+                  {item.qty > available(item) && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {available(item) > 0 ? "Only " + available(item) + " available. Reduce the quantity."
+                        : "Price changed or unavailable. Remove this item and check the catalog."}
+                    </p>
+                  )}
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1 bg-muted/50 rounded-lg border border-border p-0.5">
                       <button
+                        disabled={creatingSale}
                         aria-label={`Decrease quantity of ${item.name}`}
                         onClick={() =>
                           item.qty > 1
                             ? updateQty(item.id, -1)
                             : removeItem(item.id)
                         }
-                        className="p-1 hover:bg-background rounded-md text-foreground transition-colors"
+                        className="p-1 hover:bg-background rounded-md text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Minus size={12} />
                       </button>
@@ -348,8 +385,9 @@ export default function POSPage() {
                         {item.qty}
                       </span>
                       <button
+                        disabled={creatingSale || item.qty >= available(item)}
                         aria-label={`Increase quantity of ${item.name}`} onClick={() => updateQty(item.id, 1)}
-                        className="p-1 hover:bg-background rounded-md text-foreground transition-colors"
+                        className="p-1 hover:bg-background rounded-md text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus size={12} />
                       </button>
@@ -488,7 +526,7 @@ export default function POSPage() {
           {/* Action Button */}
           <button
             onClick={handleCreateOrder}
-            disabled={creatingSale || !totals?.canSubmit}
+            disabled={creatingSale || needsReview || !totals?.canSubmit}
             className="w-full bg-primary text-primary-foreground py-3.5 rounded-xl text-lg font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 hover:shadow-primary/30 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all active:scale-[0.98] flex items-center justify-center gap-2"
           >
             {creatingSale ? (

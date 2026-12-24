@@ -125,7 +125,7 @@ test("product and account deletion require an empty order history inside the tra
   await expect(deleteAccount("customer-1")).resolves.toMatchObject({ success: false });
 
   expect(protectedDelete.mock.calls).toEqual([
-    [{ where: { slug: "perfume", OrderItem: { none: {} } } }],
+    [{ where: { slug: "perfume", OrderItem: { none: {} }, SalesItem: { none: {} } } }],
     [{ where: { id: "customer-1", Order: { none: {} } } }],
     [{ where: { id: "customer-1", Order: { none: {} } } }],
   ]);

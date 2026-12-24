@@ -133,7 +133,6 @@ export default function InvoicePage() {
               email: settings.supportEmail,
               phone: settings.phoneNumber,
               logoUrl: settings.logoUrl,
-              legal: "MISK BLOOMING CHOCOLATES & FLOWERS (SPS-L.L.C)" // Keep legal hardcoded or add to settings if exists.
             } : undefined}
           />
         )}

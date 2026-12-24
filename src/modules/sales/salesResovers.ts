@@ -114,7 +114,7 @@ export const salesResolvers = {
           const productIds = items.map((i) => i.productId);
           const productsInDb = await tx.product.findMany({
             where: { id: { in: productIds } },
-            select: { id: true, name: true, price: true, quantity: true },
+            select: { id: true, name: true, price: true, quantity: true, status: true },
           });
 
           // B. Server-Side Validation (quantity & Math)
@@ -124,8 +124,10 @@ export const salesResolvers = {
           for (const item of items) {
             const product = productsInDb.find((p) => p.id === item.productId);
 
-            if (!product) {
-              throw new Error(`Product ID ${item.productId} not found.`);
+            if (!product || product.status !== "active") {
+              throw new GraphQLError("A product is no longer available. Refresh the catalog.", {
+                extensions: { code: "BAD_USER_INPUT" },
+              });
             }
 
             // Check quantity
@@ -160,7 +162,7 @@ export const salesResolvers = {
 
           for (const line of lines.sort((left, right) => left.id.localeCompare(right.id))) {
             const updated = await tx.product.updateMany({
-              where: { id: line.id, price: line.price, quantity: { gte: line.quantity } },
+              where: { id: line.id, status: "active", price: line.price, quantity: { gte: line.quantity } },
               data: { quantity: { decrement: line.quantity } },
             });
             if (updated.count !== 1) throw new Error("Insufficient quantity or product price changed.");
@@ -195,6 +197,7 @@ export const salesResolvers = {
 
         return result;
       } catch (error) {
+        if (error instanceof GraphQLError) throw error;
         if (error instanceof Error && (error.message.startsWith("Insufficient quantity") ||
           error.message === "Sale totals changed. Refresh the product prices.")) {
           throw new GraphQLError(error.message, {

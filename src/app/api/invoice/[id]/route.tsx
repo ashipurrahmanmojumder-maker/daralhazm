@@ -67,12 +67,11 @@ export async function GET(
     const companyInfo = storeSettings
       ? {
         name: storeSettings.storeName,
-        sub: storeSettings.description || "DAR AL-HAZM PERFUME",
+        sub: storeSettings.description ?? undefined,
         address: storeSettings.address,
         email: storeSettings.supportEmail,
         phone: storeSettings.phoneNumber,
         logoUrl: storeSettings.logoUrl,
-        legal: storeSettings.storeName,
       }
       : undefined;
 

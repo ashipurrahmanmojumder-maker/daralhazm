@@ -13,7 +13,7 @@ const run = args => salesResolvers.Mutation.createSale(null, args, { userId: "fi
 beforeEach(() => {
   jest.resetAllMocks();
   prisma.$transaction.mockImplementation(fn => fn(tx));
-  tx.product.findMany.mockResolvedValue([{ id: "perfume", quantity: 1, price: 135 }]);
+  tx.product.findMany.mockResolvedValue([{ id: "perfume", quantity: 1, price: 135, status: "active" }]);
   tx.product.updateMany.mockResolvedValue({ count: 1 });
   tx.sales.create.mockResolvedValue({ id: "fixture-sale" });
 });
@@ -36,9 +36,45 @@ test("a concurrent inventory change prevents the sale and the winning sale uses 
   expect(tx.sales.create).not.toHaveBeenCalled();
   await expect(run(sale)).resolves.toEqual({ id: "fixture-sale" });
   expect(tx.product.updateMany).toHaveBeenCalledWith({
-    where: { id: "perfume", price: 135, quantity: { gte: 1 } }, data: { quantity: { decrement: 1 } },
+    where: { id: "perfume", status: "active", price: 135, quantity: { gte: 1 } }, data: { quantity: { decrement: 1 } },
   });
   expect(tx.sales.create).toHaveBeenCalledWith(expect.objectContaining({
     data: expect.objectContaining({ subtotal: 135, grandTotal: 141.75, vat: 6.75 }),
   }));
+});
+
+test.each(["archived", "draft"])("a %s product cannot be sold even with enough stock", async status => {
+  tx.product.findMany.mockResolvedValueOnce([{id: "perfume", price: 135, quantity: 10, status}]);
+  await expect(run(sale)).rejects.toThrow(/no longer available/);
+  expect(tx.product.updateMany).not.toHaveBeenCalled();
+  expect(tx.sales.create).not.toHaveBeenCalled();
+});
+
+test("sold out stock cannot reach the inventory write", async () => {
+  tx.product.findMany.mockResolvedValueOnce([{id: "perfume", price: 135, quantity: 0, status: "active"}]);
+  await expect(run(sale)).rejects.toThrow(/Insufficient quantity/);
+  expect(tx.product.updateMany).not.toHaveBeenCalled();
+  expect(tx.sales.create).not.toHaveBeenCalled();
+});
+
+test("a later line becoming unavailable aborts the entire multi-item transaction", async () => {
+  const inventory = {a: 3, b: 2};
+  prisma.$transaction.mockImplementationOnce(async callback => {
+    const pending = {...inventory};
+    tx.product.findMany.mockResolvedValueOnce(Object.entries(pending).map(([id, quantity]) =>
+      ({id, quantity, price: 67.5, status: "active"})));
+    tx.product.updateMany.mockImplementation(async ({where, data}) => {
+      if (where.id === "b" && where.status === "active") return {count: 0};
+      pending[where.id] -= data.quantity.decrement;
+      return {count: 1};
+    });
+    const result = await callback(tx);
+    Object.assign(inventory, pending);
+    return result;
+  });
+  await expect(run({...sale, items: ["a", "b"].map(productId => ({productId, quantity: 1}))}))
+    .rejects.toThrow(/insufficient quantity/i);
+  expect(tx.product.updateMany).toHaveBeenCalledTimes(2);
+  expect(tx.sales.create).not.toHaveBeenCalled();
+  expect(inventory).toEqual({a: 3, b: 2});
 });

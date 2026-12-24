@@ -36,6 +36,7 @@ import VariantsTab from "@/src/components/product/VariantsTab";
 import { toast } from "sonner";
 import { useCategories } from "@/src/hooks/useCategories";
 import { cn } from "@/src/lib/utils";
+import { changedProductFields, editorComparison, productNumberErrors } from "@/src/lib/product-inventory";
 import { productGalleryError, replaceProductImage } from "@/src/lib/product-media";
 
 // --- Types (Kept same as provided) ---
@@ -186,6 +187,11 @@ export default function AddProductPage() {
 
   // State
   const [formData, setFormData] = useState<ProductFormData>(initialFormData);
+  const [original, setOriginal] = useState<{
+    form: ProductFormData;
+    expected: { id: string; updatedAt: string; quantity: number };
+  } | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [activeTab, setActiveTab] = useState("basic");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveStatus, setSaveStatus] = useState<
@@ -206,21 +212,32 @@ export default function AddProductPage() {
   const [updateProduct, { loading: updateLoading }] =
     useMutation(UPDATE_PRODUCT);
 
-  const { data: editData, loading: queryLoading } = useQuery(
+  const { data: editData, loading: queryLoading, error: queryError } = useQuery(
     GET_PRODUCT_BY_SLUG,
     {
       variables: { slug: slug },
-      fetchPolicy: "network-only",
+      fetchPolicy: "no-cache",
       skip: !slug,
     }
   );
 
   // Populate form for editing
   useEffect(() => {
-    if (editData?.productBySlug) {
-      setFormData(editData.productBySlug);
+    if (!slug) {
+      setOriginal(null);
+      setFormData(initialFormData);
+    } else if (editData?.productBySlug?.slug === slug) {
+      const { id, updatedAt, ...fields } = editData.productBySlug;
+      const form = {
+        ...fields,
+        sku: fields.sku ?? "",
+        barcode: fields.barcode ?? "",
+        compareAtPrice: editorComparison(fields.price, fields.compareAtPrice),
+      };
+      setOriginal({ form, expected: { id, updatedAt, quantity: fields.quantity } });
+      setFormData(form);
     }
-  }, [editData]);
+  }, [editData, slug]);
 
   // Prevent accidental navigation
   useEffect(() => {
@@ -266,7 +283,7 @@ export default function AddProductPage() {
       setFormData((prev) => {
         const updated = { ...prev, [field]: value };
 
-        if (field === "name" && value) {
+        if (!slug && field === "name" && value) {
           updated.slug = generateSlug(value);
           updated.seoTitle = value;
           if (!prev.sku)
@@ -275,7 +292,7 @@ export default function AddProductPage() {
         }
 
         if (field === "category" && value && prev.name) {
-          if (!prev.sku || prev.sku.startsWith("MB-"))
+          if (!slug && (!prev.sku || prev.sku.startsWith("MB-")))
             updated.sku = generateSKU(prev.name, value);
           updated.subcategory = "";
         }
@@ -290,7 +307,7 @@ export default function AddProductPage() {
         });
       }
     },
-    [errors]
+    [errors, slug]
   );
 
   const handleDimensionChange = (
@@ -411,17 +428,8 @@ export default function AddProductPage() {
     }
     if (!formData.category) newErrors.category = "Category is required";
 
-    // Pricing
-    if (formData.price <= 0) newErrors.price = "Price must be greater than 0";
-    if (formData.compareAtPrice > 0 && formData.compareAtPrice <= formData.price) {
-      newErrors.compareAtPrice = "Compare price must be greater than regular price";
-    }
-
-    // Inventory
-    if (!formData.sku.trim()) newErrors.sku = "SKU is required";
-    if (formData.trackQuantity && formData.quantity < 0) {
-      newErrors.quantity = "Quantity cannot be negative";
-    }
+    Object.assign(newErrors, productNumberErrors(formData));
+    if (!formData.sku?.trim()) newErrors.sku = "SKU is required";
 
     // Images
     const galleryError = productGalleryError(formData.images, formData.featuredImage);
@@ -451,8 +459,8 @@ export default function AddProductPage() {
   };
 
   // Submits
-  const productPayload = () => {
-    const { images, dimensions, variantOptions, ...fields } = formData;
+  const productPayload = (form: ProductFormData) => {
+    const { images, dimensions, variantOptions, ...fields } = form;
     const { __typename: _typename, ...clean } = fields as typeof fields & { __typename?: string };
     return {
       ...clean,
@@ -471,11 +479,9 @@ export default function AddProductPage() {
     setSaveStatus("saving");
     try {
       const productData = {
-        ...productPayload(),
+        ...productPayload(formData),
         status,
         id: formData.sku || `MB-${Date.now()}`, // Fallback ID
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
       };
 
       const res = await createProduct({ variables: { data: productData } });
@@ -506,11 +512,17 @@ export default function AddProductPage() {
   };
 
   const handleUpdate = async () => {
-    if (!validateForm()) return;
+    if (!original || original.form.slug !== slug || conflict || !validateForm()) return;
+    const data = changedProductFields(productPayload(original.form), productPayload(formData));
+    if (!Object.keys(data).length) {
+      setIsDirty(false);
+      toast.info("No changes to save.");
+      return;
+    }
     setSaveStatus("saving");
 
     try {
-      await updateProduct({ variables: { slug, data: productPayload() } });
+      await updateProduct({ variables: { slug, data, expected: original.expected } });
 
       toast.success("Product updated successfully");
       setSaveStatus("saved");
@@ -518,6 +530,9 @@ export default function AddProductPage() {
       router.push("/dashboard/products");
     } catch (error: any) {
       setSaveStatus("error");
+      if (error?.graphQLErrors?.some((e: { extensions?: { code?: string } }) => e.extensions?.code === "CONFLICT")) {
+        setConflict(true);
+      }
       toast.error(error?.message || "Update failed");
     }
   };
@@ -541,7 +556,7 @@ export default function AddProductPage() {
       id: "inventory",
       label: "Inventory",
       icon: Package,
-      error: !!(errors.sku || errors.quantity),
+      error: !!(errors.sku || errors.quantity || errors.lowStockThreshold),
     },
     { id: "images", label: "Images", icon: ImageIcon, error: !!errors.images },
     {
@@ -573,8 +588,8 @@ export default function AddProductPage() {
     >
       <div className="min-h-screen w-full bg-background pb-20 text-foreground transition-colors duration-300">
         {/* Sticky Header */}
-        <header className="sticky top-0 z-30 mb-8 w-full border-b border-border bg-background/80 px-6 py-4 backdrop-blur-md">
-          <div className="mx-auto flex max-w-7xl items-center justify-between">
+        <header className="sticky top-0 z-30 mb-8 w-full border-b border-border bg-background/80 px-3 sm:px-6 py-4 backdrop-blur-md">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-4">
               <Button
                 variant="ghost"
@@ -604,7 +619,7 @@ export default function AddProductPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {/* Status Indicators */}
               <AnimatePresence mode="wait">
                 {saveStatus === "saving" && (
@@ -612,7 +627,7 @@ export default function AddProductPage() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="mr-2 flex items-center text-sm text-primary"
+                    className="mr-2 hidden items-center sm:flex text-sm text-primary"
                   >
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
                   </motion.div>
@@ -622,7 +637,7 @@ export default function AddProductPage() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="mr-2 flex items-center text-sm text-destructive"
+                    className="mr-2 hidden items-center sm:flex text-sm text-destructive"
                   >
                     <AlertCircle className="mr-2 h-4 w-4" /> Failed
                   </motion.div>
@@ -642,7 +657,7 @@ export default function AddProductPage() {
                 <Button
                   onClick={handleUpdate}
                   disabled={
-                    saveStatus === "saving" || queryLoading || updateLoading
+                    saveStatus === "saving" || queryLoading || updateLoading || conflict || original?.form.slug !== slug
                   }
                   className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
@@ -665,7 +680,13 @@ export default function AddProductPage() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-6">
+        <main className="mx-auto max-w-7xl px-3 sm:px-6">
+          {slug && (conflict || queryError || (!queryLoading && !editData?.productBySlug)) && (
+            <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 p-4">
+              <p>{conflict ? "Product changed. Reload to review current stock before editing again." : "Could not load this product."}</p>
+              <Button variant="outline" onClick={() => window.location.reload()}>Reload product</Button>
+            </div>
+          )}
           {/* Error Summary Banner */}
           <AnimatePresence>
             {Object.keys(errors).length > 0 && (
@@ -700,7 +721,7 @@ export default function AddProductPage() {
             )}
           </AnimatePresence>
 
-          <div className="grid gap-8 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             {/* Sidebar Navigation */}
             <aside className="lg:col-span-3">
               <nav className="sticky top-28 space-y-1 rounded-xl border border-border bg-card p-2 shadow-sm">
@@ -765,7 +786,7 @@ export default function AddProductPage() {
             </aside>
 
             {/* Content Area */}
-            <div className="lg:col-span-9">
+            <div className="min-w-0 lg:col-span-9">
               <motion.div
                 key={activeTab}
                 initial={{ opacity: 0, x: 20 }}

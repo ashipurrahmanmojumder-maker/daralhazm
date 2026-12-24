@@ -123,7 +123,7 @@ function PricingTab({ formData, handleInputChange, errors }: TabProps) {
                 AED {formData.price.toFixed(2)}
               </p>
             </div>
-            {formData.compareAtPrice > 0 && (
+            {formData.compareAtPrice > formData.price && (
               <div>
                 <span className="text-foreground ">Discount:</span>
                 <p className="font-medium text-green-600">

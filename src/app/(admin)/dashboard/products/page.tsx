@@ -2,12 +2,12 @@
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { lowStock, matchesProductStatus } from "@/src/lib/product-inventory";
 import AdminProductImage from "@/src/components/admin/AdminProductImage";
 import Link from "next/link";
 import {
   Plus,
   Search,
-  Filter,
   Edit,
   Eye,
   Star,
@@ -15,8 +15,6 @@ import {
   AlertCircle,
   CheckCircle,
   MoreHorizontal,
-  Download,
-  Upload,
   Trash2,
   ChevronLeft,
   ChevronRight,
@@ -43,6 +41,8 @@ const GET_PRODUCTS = gql`
       }
       status
       quantity
+      trackQuantity
+      lowStockThreshold
       price
       compareAtPrice
       featured
@@ -111,7 +111,7 @@ export default function ProductsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   // Click outside handler for dropdown
@@ -160,7 +160,7 @@ export default function ProductsPage() {
         selectedCategory === "all" || product.category === selectedCategory;
 
       const matchesStatus =
-        selectedStatus === "all" || product.status === selectedStatus;
+        matchesProductStatus(product, selectedStatus);
 
       return matchesSearch && matchesCategory && matchesStatus;
     });
@@ -168,6 +168,7 @@ export default function ProductsPage() {
 
   // Pagination Logic
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  const currentPage = Math.min(requestedPage, Math.max(totalPages, 1));
   const paginatedProducts = useMemo(() => {
     return filteredProducts.slice(
       (currentPage - 1) * itemsPerPage,
@@ -177,7 +178,7 @@ export default function ProductsPage() {
 
   // Stats
   const activeCount = products.filter((p: any) => p.status === "active").length;
-  const outOfStockCount = products.filter((p: any) => p.quantity === 0).length;
+  const outOfStockCount = products.filter((p: any) => p.quantity <= 0).length;
   const featuredCount = products.filter((p: any) => p.featured).length;
 
   const handleDeleteProduct = async (slug: string) => {
@@ -209,12 +210,6 @@ export default function ProductsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" className="bg-background">
-            <Upload className="w-4 h-4 mr-2" /> Import
-          </Button>
-          <Button variant="outline" className="bg-background">
-            <Download className="w-4 h-4 mr-2" /> Export
-          </Button>
           <Button
             variant="luxury"
             onClick={() => router.push("/dashboard/products/add")}
@@ -289,6 +284,7 @@ export default function ProductsPage() {
 
         <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
           <select
+            aria-label="Category"
             value={selectedCategory}
             onChange={(e) => {
               setSelectedCategory(e.target.value);
@@ -305,6 +301,7 @@ export default function ProductsPage() {
           </select>
 
           <select
+            aria-label="Product status or stock"
             value={selectedStatus}
             onChange={(e) => {
               setSelectedStatus(e.target.value);
@@ -314,13 +311,11 @@ export default function ProductsPage() {
           >
             <option value="all">All Status</option>
             <option value="active">Active</option>
-            <option value="out-of-stock">Out of Stock</option>
             <option value="draft">Draft</option>
+            <option value="archived">Archived</option>
+            <option value="out-of-stock">Out of Stock</option>
+            <option value="low-stock">Low Stock</option>
           </select>
-
-          <Button variant="outline" size="sm" className="h-10 bg-background">
-            <Filter className="w-4 h-4 mr-2" /> More
-          </Button>
         </div>
       </div>
 
@@ -411,7 +406,7 @@ export default function ProductsPage() {
                         <span className="font-medium text-foreground">
                           AED {product.price}
                         </span>
-                        {product.compareAtPrice && (
+                        {product.compareAtPrice > product.price && (
                           <span className="text-xs text-muted-foreground line-through">
                             AED {product.compareAtPrice}
                           </span>
@@ -423,14 +418,11 @@ export default function ProductsPage() {
                     <td className="px-6 py-4">
                       <span
                         className={`font-medium ${
-                          product?.quantity > 10
-                            ? "text-green-600"
-                            : product?.quantity > 0
-                            ? "text-yellow-600"
-                            : "text-destructive"
+                          product.quantity <= 0 ? "text-destructive"
+                            : lowStock(product) ? "text-yellow-600" : "text-green-600"
                         }`}
                       >
-                        {product?.quantity} units
+                        {product.quantity} units{product.quantity <= 0 ? " · Out of stock" : lowStock(product) ? " · Low stock" : ""}
                       </span>
                     </td>
 
@@ -513,6 +505,7 @@ export default function ProductsPage() {
                                   <Copy className="w-3.5 h-3.5" /> Duplicate
                                 </button> */}
                                 <button
+                                  disabled={deleteLoading}
                                   onClick={() =>
                                     handleDeleteProduct(product.slug)
                                   }
@@ -536,7 +529,7 @@ export default function ProductsPage() {
 
       {/* Pagination */}
       {filteredProducts.length > 0 && (
-        <div className="flex items-center justify-between pt-4 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
           <p className="text-sm text-muted-foreground">
             Showing{" "}
             <span className="font-medium text-foreground">
@@ -553,12 +546,12 @@ export default function ProductsPage() {
             results
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
               className="bg-background hover:bg-muted"
             >
               <ChevronLeft className="w-4 h-4 mr-1" /> Prev
@@ -583,7 +576,7 @@ export default function ProductsPage() {
               variant="outline"
               size="sm"
               disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
               className="bg-background hover:bg-muted"
             >
               Next <ChevronRight className="w-4 h-4 ml-1" />

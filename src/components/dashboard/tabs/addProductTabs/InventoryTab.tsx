@@ -73,65 +73,66 @@ function InventoryTab({
               className="rounded border-border  text-primary focus:ring-ring"
             />
             <span className="ml-2 text-sm font-medium text-gray-700">
-              Track quantity for this product
+              Track low stock for this product
             </span>
           </label>
         </div>
 
-        {formData.trackQuantity && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label
-                htmlFor="quantity"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Current Stock Quantity *
-              </label>
-              <Input
-                id="quantity"
-                type="number"
-                min="0"
-                value={formData.quantity || ""}
-                onChange={(e) =>
-                  handleInputChange(
-                    "quantity",
-                    Number.parseInt(e.target.value) || 0
-                  )
-                }
-                placeholder="0"
-                className={errors?.quantity ? "border-red-300" : ""}
-              />
-              {errors?.quantity && (
-                <p className="text-red-500 text-sm mt-1">{errors.quantity}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="lowStockThreshold"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Low Stock Alert Threshold
-              </label>
-              <Input
-                id="lowStockThreshold"
-                type="number"
-                min="0"
-                value={formData.lowStockThreshold || ""}
-                onChange={(e) =>
-                  handleInputChange(
-                    "lowStockThreshold",
-                    Number.parseInt(e.target.value) || 0
-                  )
-                }
-                placeholder="5"
-              />
-              <p className="text-xs text-foreground mt-1">
-                Get notified when stock is low
-              </p>
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label
+              htmlFor="quantity"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Current Stock Quantity *
+            </label>
+            <Input
+              id="quantity"
+              type="number"
+              min="0"
+              value={Number.isNaN(formData.quantity) ? "" : formData.quantity}
+              onChange={(e) =>
+                handleInputChange(
+                  "quantity",
+                  e.target.valueAsNumber
+                )
+              }
+              placeholder="0"
+              className={errors?.quantity ? "border-red-300" : ""}
+            />
+            {errors?.quantity && (
+              <p className="text-red-500 text-sm mt-1">{errors.quantity}</p>
+            )}
           </div>
-        )}
+
+          <div>
+            <label
+              htmlFor="lowStockThreshold"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Low Stock Alert Threshold
+            </label>
+            <Input
+              id="lowStockThreshold"
+              type="number"
+              min="0"
+              value={Number.isNaN(formData.lowStockThreshold) ? "" : formData.lowStockThreshold}
+              onChange={(e) =>
+                handleInputChange(
+                  "lowStockThreshold",
+                  e.target.valueAsNumber
+                )
+              }
+              placeholder="5"
+            />
+            {errors?.lowStockThreshold && (
+              <p className="text-red-500 text-sm mt-1">{errors.lowStockThreshold}</p>
+            )}
+            <p className="text-xs text-foreground mt-1">
+              Active products at or below this threshold appear in low stock when tracking is on.
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Shipping Information */}

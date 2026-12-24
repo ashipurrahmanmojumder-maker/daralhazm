@@ -159,6 +159,12 @@ export const ProductTypeDefs = gql`
     updatedAt: String
   }
 
+  input ProductEditVersion {
+    id: String!
+    updatedAt: String!
+    quantity: Int!
+  }
+
   input ProductFilter {
     featured: Boolean
   }
@@ -172,7 +178,7 @@ export const ProductTypeDefs = gql`
 
   type Mutation {
     createProduct(data: ProductInput!): Product!
-    updateProduct(slug: String!, data: ProductInput!): Product!
+    updateProduct(slug: String!, data: ProductInput!, expected: ProductEditVersion): Product!
     deleteProduct(slug: String!): Product
   }
 `;

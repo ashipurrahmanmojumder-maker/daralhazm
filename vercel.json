@@ -9,7 +9,8 @@
       "review/step-7-3-orders-invoices": false,
       "review/step-7-4a-order-lifecycle": false,
       "review/step-7-5-admin-dashboard": false,
-      "review/step-7-5d-admin-product-images": false
+      "review/step-7-5d-admin-product-images": false,
+      "review/step-7-6a-inventory": false
     }
   }
 }

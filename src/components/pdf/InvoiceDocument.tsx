@@ -242,7 +242,6 @@ export interface CompanyInfo {
   address: string;
   email: string;
   phone: string;
-  legal?: string;
   logoUrl?: string | null;
 }
 
@@ -265,7 +264,6 @@ const InvoiceDocument = ({
   companyInfo = {
     name: "DAR AL-HAZM PERFUME",
     sub: "ARABIAN PERFUME",
-    legal: "",
     address: "",
     phone: "",
     email: "",
@@ -290,8 +288,7 @@ const InvoiceDocument = ({
           */}
           {companyInfo.logoUrl && <Text style={[styles.brandTitle, { fontSize: 16, marginTop: 4 }]}>{companyInfo.name}</Text>}
 
-          <Text style={styles.brandSub}>{companyInfo.sub}</Text>
-          <Text style={[styles.brandSub, { marginTop: 4 }]}>{companyInfo.legal}</Text>
+          {companyInfo.sub?.trim() && <Text style={styles.brandSub}>{companyInfo.sub}</Text>}
         </View>
         <View style={styles.invoiceTitleColumn} wrap={false}>
           <Text style={styles.invoiceTitle}>INVOICE</Text>

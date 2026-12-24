@@ -59,6 +59,7 @@ export const GET_PRODUCT_BY_SLUG = gql`
   query GetProductBySlug($slug: String!) {
     productBySlug: adminProductBySlug(slug: $slug) {
       id
+      updatedAt
       name
       slug
       description
@@ -114,8 +115,8 @@ export const GET_PRODUCT_BY_SLUG = gql`
 // UPDATE PRODUCT
 // --------------------
 export const UPDATE_PRODUCT = gql`
-  mutation UpdateProduct($slug: String!, $data: ProductInput!) {
-    updateProduct(slug: $slug, data: $data) {
+  mutation UpdateProduct($slug: String!, $data: ProductInput!, $expected: ProductEditVersion!) {
+    updateProduct(slug: $slug, data: $data, expected: $expected) {
       id
       name
       slug
